@@ -2,6 +2,7 @@
 
 usage: python build.py [--test] [--noise] [--iso]
   out/default.xbe is written. --test: rooms are opened from outside, by tools that write to memory (src/bf_room.c)
+  --lan=1.2.3.4 with --test: the relay is there, port 7475, so that a real console finds it too
   --noise for tests: sines and the like are wrong in their last bits, as if another processor had calculated them. Made as out/noise.xbe
           (and dx-noise.iso); has to stay in step with the normal one
   out/console.xbe is the same with its own title number, for a hard disk; out/debug.xbe the same for a debug console
@@ -221,6 +222,10 @@ def write_iso(xbe, name="dx.iso"):
 
 if __name__ == "__main__":
     try:
+        for a in [a for a in sys.argv if a.startswith("--lan=")]:
+            sys.argv.remove(a); ip = [str(int(x)) for x in a[6:].split(".")]
+            if len(ip) != 4 or "--test" not in sys.argv: sys.exit(__doc__)
+            FLAGS += ["/DGD_TEST_SERVER=" + ",".join(ip), "/DGD_TEST_PORT=7475"]
         if set(sys.argv[1:]) - {"--test", "--iso", "--noise", "--record"}: sys.exit(__doc__)
         noise = "--noise" in sys.argv; p = Program("--test" in sys.argv, noise, "--record" in sys.argv); xbe = write_xbe(p); out = os.path.join(HERE, "out")
         if not noise: json.dump(p.symbols, open(os.path.join(out, "symbols.json"), "w"), indent=1)

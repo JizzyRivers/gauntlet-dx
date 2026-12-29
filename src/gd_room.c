@@ -6,8 +6,12 @@
 #define WORKER_STACK 0x10000
 #define gameCreateThread ((HANDLE (__stdcall *)(void *, DWORD, LPTHREAD_START_ROUTINE, void *, DWORD, DWORD *))0xB6FA0)
 
+#ifndef GD_TEST_SERVER                      /* build.py --lan: a relay in this network, for tests with a real console */
+#define GD_TEST_SERVER 10, 0, 2, 2
+#define GD_TEST_PORT 7476
+#endif
 #ifdef GD_TEST                              /* no test may talk to the real server */
-gd_roomState gd_room = { GD_OFF, 0, 0, "", 0, "", { 10, 0, 2, 2 }, 7476 };
+gd_roomState gd_room = { GD_OFF, 0, 0, "", 0, "", { GD_TEST_SERVER }, GD_TEST_PORT };
 #else
 gd_roomState gd_room = { GD_OFF, 0, 0, "", 0, "play.xboxhomebrew.store", { 0, 0, 0, 0 }, 7475 };
 #endif

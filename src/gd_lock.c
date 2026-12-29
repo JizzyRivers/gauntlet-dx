@@ -330,6 +330,17 @@ void gd_lockTurn(void)
 		tellAll();
 }
 
+/* A monster's four targets (0x24 bytes each, from +0x12C) are copied from the game's stack with the fourth number of
+   their place never set: whatever an interrupt left there. Nothing reads it, but the sums would not be the same. */
+static void tidy(void)
+{
+	int i, k;
+
+	for (i = 0; i < 16; i++)
+		for (k = 0; k < 4; k++)
+			*(unsigned int *)(0xBDFD00 + i * 0xAE0 + 0x12C + k * 0x24 + 0x20) = 0;
+}
+
 /* a part of the game's memory each step, all of it in 51 */
 static void sum(int step)
 {
@@ -337,6 +348,7 @@ static void sum(int step)
 	const unsigned int *p;
 	int i;
 
+	tidy();
 	for (i = 0; from < to; i++) {
 		end = min(to, notSummed[i][0]);
 		for (p = (const unsigned int *)from; p < (const unsigned int *)end; p++)

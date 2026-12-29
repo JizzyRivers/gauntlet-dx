@@ -32,6 +32,7 @@ HOOKS = {**{a: (0x57060, "_gd_list") for a in (0x5753A, 0x57586, 0x57710, 0x5797
          0x115F0: (0x10F1FB, "_gd_XInputGetCapabilities@8"), 0x11606: (0x10F3D8, "_gd_XInputGetState@8"),
          0xA9311: (0xB1B72, "_gd_clock"), 0x95FE2: (0xA9310, "_gd_wait"),       # its only clock; the wait at the end of a frame
          0x2F5EE: (0xABED0, "_gd_step"),                                        # once a frame, just before it looks at the controllers
+         0x604D4: (0x5E830, "_gd_menuShow"), 0x604DC: (0x5F470, "_gd_menuChoice"),              # the game's own menus: ours are on the one of the title
          **{a: (0xB1750, "_gd_movie") for a in (0x16F8B, 0x1BA92, 0x1BAAD, 0x1BACE)}}
 TABLES = {}
 TEST_HOOKS = {}

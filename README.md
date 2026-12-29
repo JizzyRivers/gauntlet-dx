@@ -4,7 +4,7 @@ gauntlet dark legacy, the og xbox one, w **online play**. up to 4 heroes on up t
 
 ## whats in it
 
-- **online play** on the title screen, press X. one hosts, reads the code out loud, the others type it in
+- **online play** n **friends** sit right in the title menu, between start n options. one hosts, reads the code out loud, the others type it in
 - **the whole game**: hero select, the tower, the shops, all the realms. it aint a special mode, its just the game
 - **ur own heroes**: everybody loads n saves on their own xbox. the hero u leveled online is there offline too, n ur buddy dont get a copy
 - **friends**: see whos on n which level theyre in, invite em, they join without typin a code

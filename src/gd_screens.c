@@ -89,10 +89,10 @@ void gd_open(int which)
 
 int gd_opened(void) { return screen.open; }
 
-/* Host, Join, Friends, and the newer build when there is one */
+/* Host, Join, and the newer build when there is one */
 static void menuInput(int b)
 {
-	int n = 3 + (gd_updateNew[0] != 0);
+	int n = 2 + (gd_updateNew[0] != 0);
 
 	if (b & NO)
 		gd_open(CLOSED);
@@ -103,8 +103,6 @@ static void menuInput(int b)
 			gd_again(GD_HOST, NULL);
 		else if (screen.choice == 1)
 			gd_open(CODE);
-		else if (screen.choice == 2)
-			gd_friendsOpen();
 		else
 			gd_updateOpen();
 	}
@@ -181,14 +179,13 @@ static void drawMenu(void)
 	gd_panel(X, Y, W, H);
 	gd_head(X, W, Y + 10, "ONLINE PLAY", YELLOW);
 	gd_middle(0, X, W, Y + 38, "Up to four heroes, on up to four Xboxes", PALE);
-	choice(Y + 66, screen.choice == 0, "Host a Game", "You get a code to give to your friends");
-	choice(Y + 116, screen.choice == 1, "Join a Game", "Type the code of a friend's game");
-	choice(Y + 166, screen.choice == 2, "Friends", "Who is playing, invites and messages");
+	choice(Y + 76, screen.choice == 0, "Host a Game", "You get a code to give to your friends");
+	choice(Y + 136, screen.choice == 1, "Join a Game", "Type the code of a friend's game");
 	if (gd_updateNew[0]) {
 		strcpy(s, "Build ");
 		strcat(s, gd_updateNew);
 		strcat(s, " is out");
-		choice(Y + 216, screen.choice == 3, s, "To play together, all need the same build");
+		choice(Y + 196, screen.choice == 2, s, "To play together, all need the same build");
 	}
 	gd_middle(0, X, W, Y + 276, "A  Choose      B  Back", PALE);
 }
@@ -230,6 +227,67 @@ static void drawCode(void)
 		gd_middle(PLAIN, x, 34, y + 2, s, on ? BAR_ON_INK : PALE);
 	}
 	gd_middle(0, X, W, Y + 274, screen.count == LETTERS ? "START  Join      B  Delete" : screen.count ? "A  Type      B  Delete" : "A  Type      B  Back", PALE);
+}
+
+/* the title's own menu, Start and Options, with ours in between. In a game online it is as it always was: all consoles go through it together */
+typedef struct gd_entry {
+	const char *name;
+	int choice, dy;
+	const char *more;
+	unsigned int colour;
+	int y, end, set, off;
+} gd_entry;                                 /* the game's OPTMENU_ENTRY */
+typedef struct gd_optmenu {
+	int mode;
+	float titleScale;
+	const char *title;
+	int x, y, w, h;
+	gd_entry *entries;
+	int more[5];
+	float scale;
+	int rest[19], count;                    /* (0x84) */
+} gd_optmenu;
+enum { START_IT = 11, OPTIONS = 12, PLAY_ONLINE = 100, SEE_FRIENDS };
+static gd_entry entries[] = { { "Start", START_IT }, { "Online Play", PLAY_ONLINE }, { "Friends", SEE_FRIENDS }, { "Options", OPTIONS }, { NULL } };
+#define titleMenu ((gd_optmenu *)0x121178)
+#define titleMenuY (*(int *)0x118680)
+
+static void ourEntries(void)
+{
+	if (gd.on || titleMenu->entries == entries)
+		return;
+	titleMenu->entries = entries;
+	titleMenu->count = 4;
+	titleMenu->scale = 0.85f;
+	titleMenuY = 262;                       /* of 384 */
+}
+
+/* in place of the game's: draws a menu */
+void __cdecl gd_menuShow(gd_optmenu *m)
+{
+	if (m == titleMenu && screen.open)
+		__asm {
+			mov esi, m
+			mov eax, 0x5F420
+			call eax                        /* (hides what is left of it, takes it in esi) */
+		}
+	else
+		((void (__cdecl *)(gd_optmenu *))0x5E830)(m);
+}
+
+/* what was chosen in it */
+int __cdecl gd_menuChoice(gd_optmenu *m, int moves)
+{
+	int choice = ((int (__cdecl *)(gd_optmenu *, int))0x5F470)(m, moves);
+
+	if (choice != PLAY_ONLINE && choice != SEE_FRIENDS)
+		return choice;
+	((void (__cdecl *)(void))0x84AF0)();    /* its sound */
+	if (choice == PLAY_ONLINE)
+		gd_open(MENU);
+	else
+		gd_friendsOpen();
+	return 0;
 }
 
 static void titleStep(void)
@@ -403,8 +461,10 @@ void gd_gamePads(gd_pad pads[GD_PLAYERS], int mask)
 /* the last thing before a frame is shown */
 void gd_picture(void)
 {
-	if (!gd.on)
+	if (!gd.on) {
+		ourEntries();
 		titleStep();
+	}
 	gd_roomInit();
 	gd_socialStep();
 	if (!gd.on)
@@ -418,16 +478,7 @@ void gd_picture(void)
 	noteShow();
 	if (gd.on)
 		listShow();
-	if (gd_title() && !screen.open && !gd_noteShows() && gd_ready(&slip, 26)) {
-		if (!slip.drawn) {
-			slip.drawn = 1;
-			gd_paint(&slip, 0, 0);
-			gd_panel(0, 0, 150, 26);
-			gd_middle(0, 0, 150, 4, "X  Online Play", WHITE);
-			gd_painted();
-		}
-		gd_show(&slip, 245, 36, 150, 26, 0);
-	} else if (!gd.on)
+	if (!gd.on)
 		gd_rest(&slip);
 }
 

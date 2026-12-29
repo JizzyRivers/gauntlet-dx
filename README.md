@@ -28,6 +28,7 @@ most of this ran in xemu, on one pc. **one real xbox has played it so far**, a d
 
 - the real xbox hosted n xemu joined: the tower n 24 levels, at least one from every realm, a fight in each. both games the same the whole way, full speed, no crash. it quit in the middle of a level n the other one just played on
 - that was build 1. on build 2 the real xbox did the new menus, the lobby n hero select online, full speed, both games the same. no level on it yet, xemu to xemu did 8 w a fight in each
+- build 3 put online play n friends in the title menu. thats only been seen in xemu so far, 4 levels w a fight in each, both games the same
 - two real xboxes together: nobody tried yet. joinin from a real one, a normal retail xbox n the real server neither
 - the first time into the tower takes a while on a real xbox, like 20 seconds. everybody waits for the slowest one
 - all 59 levels, bosses n secret ones too, 2 consoles in one sittin: 78,845 steps, a fight in every level, both games the same the whole way. one of em did its math a lil wrong on purpose, like a real xbox next to an emulator

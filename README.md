@@ -21,7 +21,20 @@ u need a modded xbox thats plugged into ur router, 64 MB is enough, n ur own us 
 
 friends need an account: link ur xbox in [proteus](https://github.com/JizzyRivers/proteus) once (white button). u dont need one to play
 
-@TESTS@
+## what works, what aint proven
+
+all of this ran in xemu, on one pc. **no real xbox has played it yet**
+
+- all 57 levels, bosses n secret ones too, 2 consoles in one sittin: 78,276 steps, a fight in every level, both games the same the whole way
+- 3 consoles n 4 consoles: a few levels each, the dragon too, same thing
+- 2 on one couch n a third one online works
+- 200 ms ping n 2% lost packets: still full speed
+- somebody leaves, freezes or dies in the middle of a level, the host too: the rest play on. takes about 10 seconds when their internet just drops
+- heroes save n load on their own xbox
+- nobody beat the game start to finish online yet, the tests jump from level to level
+- friends, invites, messages, scores n achievements worked against a test server
+- game nights: not tested in this one
+- u cant join a game thats already runnin, everybody has to be in before the host starts it
 
 ## build it
 

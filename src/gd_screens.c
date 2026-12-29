@@ -418,7 +418,7 @@ void gd_picture(void)
 	noteShow();
 	if (gd.on)
 		listShow();
-	if (gd_title() && !screen.open && gd_ready(&slip, 26)) {
+	if (gd_title() && !screen.open && !gd_noteShows() && gd_ready(&slip, 26)) {
 		if (!slip.drawn) {
 			slip.drawn = 1;
 			gd_paint(&slip, 0, 0);

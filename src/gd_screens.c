@@ -564,19 +564,24 @@ void gd_lobby(void)
 void gd_stall(int ms)
 {
 	static int at = 0;
-	int i, who = -1;
+	gd_pad pads[GD_PLAYERS];
+	int i, who = -1, mask, leave = ms >= 5000;
 
+	if (leave)
+		for (mask = gd_localPads(pads), i = 0; i < GD_PLAYERS; i++)
+			if (mask & 1 << i && gd_buttons(&pads[i]) & OTHER)
+				gd_again(GD_NORMAL, NULL);
 	if (ms < 1000 || (int)GetTickCount() - at < 250 || !gd_ready(&slip, 60))
 		return;
 	at = GetTickCount();
 	for (i = 0; i < GD_CONSOLES; i++)
 		if (i != gd_all.me && gd_all.c[i].here && !gd_all.c[i].gone && gd_all.c[i].heard <= gd.step)
 			who = i;
-	if (slip.drawn != (unsigned int)(who + 100)) {
-		slip.drawn = who + 100;
+	if (slip.drawn != (unsigned int)(who + 100 + leave * 10)) {
+		slip.drawn = who + 100 + leave * 10;
 		gd_paint(&slip, 0, 0);
 		gd_panel(0, 0, 300, 56);
-		gd_middle(0, 0, 300, 9, "Waiting for", PALE, TOP);
+		gd_middle(0, 0, 300, 9, leave ? "X  Leave.  Waiting for" : "Waiting for", PALE, TOP);
 		gd_middle(0, 0, 300, 29, who < 0 ? "the others" : nameOf(who), YELLOW, UNDER);
 		gd_painted();
 	}

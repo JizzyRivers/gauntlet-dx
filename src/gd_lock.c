@@ -7,6 +7,7 @@ Messages (numbers little-endian):
  G  console, pad for each of the 4 seats                          the host: begin; reliable
  I  first step (4), have yours below (4), step and sum of my memory (4, 4), pads, steps, then 6 bytes for each pad of each step
  X  console, have its below (4), steps, pads, its last steps      somebody is gone, this is what I still got from it; reliable
+ O                                                                you were away for too long, we play on without you; reliable
 A console that is gone ends for all others after the same step: the last that anybody still had. */
 #include <xtl.h>
 #include "gd.h"
@@ -172,6 +173,22 @@ void gd_peerLeft(int slot)
 	sayGone(slot);
 }
 
+/* this console was away for so long that the others play on without it: it does so without them. Nobody is told, they are a game of their own */
+static void alone(void)
+{
+	int i, k;
+
+	for (i = 0; i < GD_CONSOLES; i++)
+		if (i != gd_all.me && gd_all.c[i].here) {
+			gd_all.c[i].gone = 1;
+			for (k = 0; k < GD_CONSOLES; k++) {
+				gone[i][k].due = 0;
+				gone[i][k].has = 1;
+			}
+		}
+	gd_all.alone = 1;
+}
+
 /* nothing more can come of it: all that are left have said what they had */
 static int settled(int who)
 {
@@ -244,9 +261,24 @@ static void take(int slot, int from, int n, int seats, const unsigned char *b)
 
 void gd_peerSaid(int slot, const unsigned char *m, int size)
 {
+	static int told[GD_CONSOLES] = { 0 };
+	unsigned char out[2];
 	gd_console *c = &gd_all.c[slot];
 	int n;
 
+	if (gd_all.begun && c->here && c->gone) {           /* it does not know that we went on without it */
+		if (m[0] == 'I' && (int)GetTickCount() - told[slot] > 1000) {
+			told[slot] = GetTickCount();
+			out[0] = 'O';
+			out[1] = 0;
+			online_np_send(&gd_netplay, slot, 1, out, 2);
+		}
+		return;
+	}
+	if (size == 2 && m[0] == 'O' && gd_all.begun) {
+		alone();
+		return;
+	}
 	if (size == HELLO && m[0] == 'H' && !gd_all.begun) {
 		c->here = 1;
 		c->seats = min(max(m[1], 1), GD_PLAYERS);
@@ -375,6 +407,10 @@ void gd_exchange(void)
 	for (i = 0; i < GD_PLAYERS; i++)
 		if (out & 1 << i && *(int *)(0xBB4F60 + i * 0x6140 + 0xE8))
 			gamePlayerOut(i);
+	if (gd_all.alone == 1) {
+		gd_all.alone = 2;
+		gd_note("The connection was gone for too long", "The others play on without you");
+	}
 	if (gd_all.apart && !told) {
 		told = 1;
 		gd_note("The games are no longer the same", "Save your heroes, then host a new game");

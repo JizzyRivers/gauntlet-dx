@@ -75,6 +75,7 @@ typedef struct gd_party
 	struct { signed char console, pad; } seat[GD_PLAYERS];      /* whose is the game's controller n; console -1: nobody's */
 	int apart;                              /* the first step after which two consoles were not the same; 0 never */
 	int apartAt, apartWith;
+	int alone;                              /* the others went on without this console: 1, 2 when the player was told */
 	int waited, longest;                    /* ms spent waiting for others; the longest */
 	int sent, received;
 } gd_party;

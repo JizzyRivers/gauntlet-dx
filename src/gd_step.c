@@ -54,6 +54,7 @@ void __cdecl gd_step(void)
 		else {
 			if (!gd.step)
 				gd_lobby();
+			gd_scoreStep();
 			gd_exchange();
 		}
 		gd.step++;

@@ -134,7 +134,23 @@ DWORD __stdcall gd_XInputGetState(HANDLE pad, XINPUT_STATE *state)
 	return ERROR_SUCCESS;
 }
 
+/* the motors of the controller that this hero is played with, if it is here. Through memory of ours: when the motors are done is not the same everywhere */
 DWORD __stdcall gd_XInputSetState(HANDLE pad, void *feedback)
 {
-	return gd.on ? ERROR_SUCCESS : gameSetState(pad, feedback);
+	static XINPUT_FEEDBACK out[GD_PLAYERS] = { 0 };
+	unsigned int seat = (unsigned int)pad - FAKE;
+	int i, n;
+
+	if (!gd.on)
+		return gameSetState(pad, feedback);
+	if (seat >= GD_PLAYERS || gd_start.role == GD_ALONE || gd_all.seat[seat].console != gd_all.me)
+		return ERROR_SUCCESS;
+	for (n = gd_all.seat[seat].pad, i = 0; i < GD_PLAYERS; i++)
+		if (real[i] && !n--)
+			break;
+	if (i < GD_PLAYERS && out[i].Header.dwStatus != ERROR_IO_PENDING) {
+		out[i].Rumble = ((XINPUT_FEEDBACK *)feedback)->Rumble;
+		gameSetState(real[i], &out[i]);
+	}
+	return ERROR_SUCCESS;
 }

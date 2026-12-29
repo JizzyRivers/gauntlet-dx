@@ -4,6 +4,7 @@
 #include "gd_draw.h"
 
 #define gameMode (*(int *)0xBD4D60)
+#define titleTime (*(int *)0x133594)       /* until the title gives up, in 60ths of a second */
 #define gameClear ((void (__stdcall *)(DWORD, void *, DWORD, DWORD, float, DWORD))0xC3B50)
 #define gameSwap ((DWORD (__stdcall *)(DWORD))0xC26A0)
 #define gameKick ((void (__fastcall *)(void *))0xC5FC0)
@@ -16,15 +17,16 @@
 #define W 420
 #define H 304
 
-enum { CLOSED, MENU, CODE };
 static const char keys[KEYS + 1] = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 static struct {
 	int open, choice, count, key;
 	char code[LETTERS + 1];
 	int pressed, reads, held, since, quiet, other;
+	int back, list, heldBack, tap;          /* BACK in a game online: since when it is down; the list is shown; what the game gets */
 } screen = { 0 };
-static gd_sheet panel = { 0 }, slip = { 0 };
-int gd_title = 0;                           /* the title or its menu is there */
+static gd_sheet panel = { 0 }, slip = { 0 }, word = { 0 }, list = { 0 };
+
+int gd_title(void) { return !gd.on && (gameMode == 0x8009 || gameMode == 0x8000); }
 
 static unsigned int mix(unsigned int h, const void *data, int size)
 {
@@ -78,24 +80,33 @@ void gd_titlePad(gd_pad *p)
 		memset(p, 0, sizeof(*p));
 }
 
-static void open(int which)
+void gd_open(int which)
 {
 	screen.open = which;
-	screen.quiet = 1;
+	screen.quiet = 1;                                   /* what opened or closed it is not for the next one */
 	screen.held = 0;
 }
 
+int gd_opened(void) { return screen.open; }
+
+/* Host, Join, Friends, and the newer build when there is one */
 static void menuInput(int b)
 {
+	int n = 3 + (gd_updateNew[0] != 0);
+
 	if (b & NO)
-		open(CLOSED);
+		gd_open(CLOSED);
 	else if (b & (UP | DOWN))
-		screen.choice = !screen.choice;
+		screen.choice = (screen.choice + (b & UP ? n - 1 : 1)) % n;
 	else if (b & (YES | GO)) {
-		if (screen.choice)
-			open(CODE);
-		else
+		if (screen.choice == 0)
 			gd_again(GD_HOST, NULL);
+		else if (screen.choice == 1)
+			gd_open(CODE);
+		else if (screen.choice == 2)
+			gd_friendsOpen();
+		else
+			gd_updateOpen();
 	}
 }
 
@@ -105,7 +116,7 @@ static void codeInput(int b)
 		if (screen.count)
 			screen.code[--screen.count] = 0;
 		else
-			open(MENU);
+			gd_open(MENU);
 		return;
 	}
 	if (b & LEFT) screen.key = screen.key & ~(ROW - 1) | (screen.key + ROW - 1) % ROW;
@@ -120,23 +131,76 @@ static void codeInput(int b)
 		gd_again(GD_JOIN, screen.code);
 }
 
+static void input(int b)
+{
+	switch (screen.open) {
+	case MENU: menuInput(b); break;
+	case CODE: codeInput(b); break;
+	case LEAVE:
+		if (b & YES)
+			gd_again(GD_NORMAL, NULL);
+		else if (b & NO)
+			gd_open(CLOSED);
+		break;
+	case UPDATE: gd_updateInput(b); break;
+	default: gd_friendsInput(b);
+	}
+}
+
+/* now: what is pressed on all controllers of this console. 1: a page is open, it was for that */
+static int page(int now)
+{
+	int b;
+
+	if (screen.quiet) {
+		if (!now)
+			screen.quiet = 0;
+		return 1;
+	}
+	if (!screen.open)
+		return 0;
+	b = fresh(now);
+	if (b)
+		input(b);
+	return 1;
+}
+
 static void choice(int y, int on, const char *name, const char *about)
 {
 	unsigned int under = on ? 0xFFF8E8C0 : 0xFF2C100A;
 
-	gd_box(X + 30, y, W - 60, 60, under);
-	gd_draw(1, X + 46, y + 4, name, on ? 0xFF401008 : WHITE, under);
-	gd_draw(0, X + 46, y + 35, about, on ? 0xFF804020 : PALE, under);
+	gd_box(X + 30, y, W - 60, 46, under);
+	gd_draw(1, X + 46, y + 1, name, on ? 0xFF401008 : WHITE, under);
+	gd_draw(0, X + 46, y + 26, about, on ? 0xFF804020 : PALE, under);
 }
 
 static void drawMenu(void)
 {
+	char s[32];
+
 	gd_panel(X, Y, W, H);
-	gd_middle(1, X, W, Y + 12, "ONLINE PLAY", YELLOW, TOP);
-	gd_middle(0, X, W, Y + 42, "Up to four heroes, on up to four Xboxes", PALE, TOP);
-	choice(Y + 84, !screen.choice, "Host a Game", "You get a code to give to your friends");
-	choice(Y + 160, screen.choice, "Join a Game", "Type the code of a friend's game");
-	gd_middle(0, X, W, Y + 274, "A  Choose      B  Back", PALE, BOTTOM);
+	gd_middle(1, X, W, Y + 10, "ONLINE PLAY", YELLOW, TOP);
+	gd_middle(0, X, W, Y + 38, "Up to four heroes, on up to four Xboxes", PALE, TOP);
+	choice(Y + 66, screen.choice == 0, "Host a Game", "You get a code to give to your friends");
+	choice(Y + 116, screen.choice == 1, "Join a Game", "Type the code of a friend's game");
+	choice(Y + 166, screen.choice == 2, "Friends", "Who is playing, invites and messages");
+	if (gd_updateNew[0]) {
+		strcpy(s, "Build ");
+		strcat(s, gd_updateNew);
+		strcat(s, " is out");
+		choice(Y + 216, screen.choice == 3, s, "To play together, all need the same build");
+	}
+	gd_middle(0, X, W, Y + 276, "A  Choose      B  Back", PALE, BOTTOM);
+}
+
+static void drawLeave(void)
+{
+	gd_panel(X, Y, W, H);
+	gd_middle(1, X, W, Y + 12, "LEAVE THE GAME?", YELLOW, TOP);
+	gd_middle(0, X, W, Y + 100, "What your hero has won since the last time", WHITE, UNDER);
+	gd_middle(0, X, W, Y + 122, "you saved in the tower is lost.", WHITE, UNDER);
+	gd_middle(0, X, W, Y + 160, "The others play on.", PALE, UNDER);
+	gd_middle(0, X, W, Y + 274, "A  Leave      B  Play on", PALE, BOTTOM);
 }
 
 static void drawCode(void)
@@ -170,53 +234,191 @@ static void drawCode(void)
 
 static void titleStep(void)
 {
-	int now = screen.pressed, b;
+	int now = screen.pressed;
 
-	gd_title = gameMode == 0x4002;
 	if (!screen.reads)
 		return;
 	screen.reads = screen.pressed = 0;
-	if (screen.quiet) {
-		if (!now)
-			screen.quiet = 0;
+	if (page(now))
 		return;
-	}
-	if (!screen.open) {
-		if (now & OTHER && !screen.other && gd_title)
-			open(MENU);
-		screen.other = now & OTHER;
-		return;
-	}
-	b = fresh(now);
-	if (b && screen.open == MENU)
-		menuInput(b);
-	else if (b)
-		codeInput(b);
+	if (now & OTHER && !screen.other && gd_title())
+		gd_open(MENU);
+	screen.other = now & OTHER;
 }
 
-void gd_picture(void)
+/* the page that is open, into the picture */
+static void pageShow(void)
 {
 	unsigned int h;
 
-	if (gd.on)
+	if (!screen.open) {
+		gd_rest(&panel);
 		return;
-	titleStep();
-	if (screen.open && gd_ready(&panel, H)) {
-		h = mix(2166136261u, &screen.open, 16);
-		h = mix(h, screen.code, sizeof(screen.code));
-		if (panel.drawn != h) {
-			panel.drawn = h;
-			gd_paint(&panel, X, Y);
-			if (screen.open == MENU)
-				drawMenu();
-			else
-				drawCode();
+	}
+	if (!gd_ready(&panel, H))
+		return;
+	h = mix(2166136261u, &screen.open, 16);
+	h = mix(h, screen.code, sizeof(screen.code));
+	h = mix(h, gd_updateNew, 8);
+	h ^= (gd_friendsShows() * 31 ^ gd_updateShows()) << 1;
+	if (panel.drawn != h) {
+		panel.drawn = h;
+		gd_paint(&panel, X, Y);
+		switch (screen.open) {
+		case MENU: drawMenu(); break;
+		case CODE: drawCode(); break;
+		case LEAVE: drawLeave(); break;
+		case UPDATE: gd_updateDraw(); break;
+		default: gd_friendsDraw();
+		}
+		gd_painted();
+	}
+	gd_show(&panel, X, Y, W, H, 0);
+}
+
+/* what comes in, for some seconds */
+static void noteShow(void)
+{
+	int x = (640 - GD_NOTE_W) / 2, y = 30;
+
+	if (!gd_noteShows())
+		gd_rest(&word);
+	else if (gd_ready(&word, GD_NOTE_H)) {
+		if (word.drawn != (unsigned int)gd_noteShows()) {
+			word.drawn = gd_noteShows();
+			gd_paint(&word, x, y);
+			gd_noteDraw(x, y);
 			gd_painted();
 		}
-		gd_show(&panel, X, Y, W, H, 0);
-	} else if (!screen.open)
-		gd_rest(&panel);
-	if (gd_title && !screen.open && gd_ready(&slip, 26)) {
+		gd_show(&word, x, y, GD_NOTE_W, GD_NOTE_H, 0);
+	}
+}
+
+#define LX 130
+#define LY 60
+#define LW 380
+#define LH 188
+
+static const char *nameOf(int i)
+{
+	return gd_all.c[i].name[0] ? gd_all.c[i].name : i == gd_all.me ? "You" : i ? "A friend" : "The host";
+}
+
+static void drawList(void)
+{
+	char s[32];
+	int i, k, y = LY + 34;
+
+	gd_panel(LX, LY, LW, LH);
+	gd_middle(1, LX, LW, LY + 6, "PLAYERS", YELLOW, TOP);
+	for (i = 0; i < GD_PLAYERS; i++) {
+		k = gd_all.seat[i].console;
+		if (k < 0)
+			continue;
+		gd_box(LX + 14, y, LW - 28, 27, 0xFF2C100A);
+		s[0] = '1' + i;
+		s[1] = 0;
+		gd_draw(0, LX + 24, y + 5, s, PALE, 0xFF2C100A);
+		gd_draw(0, LX + 46, y + 5, nameOf(k), gd_all.c[k].gone ? PALE : k == gd_all.me ? YELLOW : WHITE, 0xFF2C100A);
+		if (gd_all.c[k].gone)
+			strcpy(s, "gone");
+		else if (k == gd_all.me)
+			strcpy(s, "this Xbox");
+		else {
+			strcat(gd_number(s, gd_all.c[k].rtt), " ms");
+			strcat(s, gd_all.c[k].direct ? "" : ", by server");
+		}
+		gd_draw(0, LX + LW - 24 - gd_width(0, s), y + 5, s, PALE, 0xFF2C100A);
+		y += 30;
+	}
+	gd_middle(0, LX, LW, LY + LH - 26, "X  Friends      B  Leave the game", PALE, BOTTOM);
+}
+
+static void listShow(void)
+{
+	static int listAt = 0;
+	unsigned int h;
+	int i;
+
+	if (!screen.list || screen.open) {
+		gd_rest(&list);
+		return;
+	}
+	if (!gd_ready(&list, LH))
+		return;
+	h = mix(2166136261u, gd_all.seat, sizeof(gd_all.seat));
+	for (i = 0; i < GD_CONSOLES; i++) {
+		h = mix(h, &gd_all.c[i].gone, 4);
+		h = mix(h, &gd_all.c[i].rtt, 8 + GD_NAME);
+	}
+	if (list.drawn != h && (int)GetTickCount() - listAt > 500 || !list.drawn) {
+		listAt = GetTickCount();
+		list.drawn = h;
+		gd_paint(&list, LX, LY);
+		drawList();
+		gd_painted();
+	}
+	gd_show(&list, LX, LY, LW, LH, 0);
+}
+
+/* BACK in a game online: held down it shows who is here, and X and B then open our pages. A short press is the game's */
+#define HOLD 300
+void gd_gamePads(gd_pad pads[GD_PLAYERS], int mask)
+{
+	int i, now = 0, back = 0, time = GetTickCount();
+
+	for (i = 0; i < GD_PLAYERS; i++)
+		if (mask & 1 << i) {
+			now |= gd_buttons(&pads[i]);
+			back |= pads[i].buttons & XINPUT_GAMEPAD_BACK;
+			pads[i].buttons &= ~XINPUT_GAMEPAD_BACK;
+		}
+	if (page(now)) {
+		memset(pads, 0, sizeof(gd_pad) * GD_PLAYERS);
+		screen.back = screen.list = 0;
+		return;
+	}
+	if (back) {
+		if (!screen.back)
+			screen.back = time | 1;
+		screen.list = time - screen.back >= HOLD;
+		if (screen.list && now & OTHER)
+			gd_friendsOpen();
+		else if (screen.list && now & NO)
+			gd_open(LEAVE);
+		if (screen.list)                                    /* these are ours now */
+			for (i = 0; i < GD_PLAYERS; i++)
+				pads[i].analog[XINPUT_GAMEPAD_X] = pads[i].analog[XINPUT_GAMEPAD_B] = 0;
+	} else {
+		if (screen.back && !screen.list)
+			screen.tap = 4;                                 /* steps: long enough for the game to see it */
+		screen.back = screen.list = 0;
+	}
+	if (screen.tap > 0) {
+		screen.tap--;
+		pads[0].buttons |= XINPUT_GAMEPAD_BACK;
+	}
+}
+
+/* the last thing before a frame is shown */
+void gd_picture(void)
+{
+	if (!gd.on)
+		titleStep();
+	gd_roomInit();
+	gd_socialStep();
+	if (!gd.on)
+		gd_updateStep();
+	if (gd_saveFailed)
+		gd_note("Your hero was not saved", "This Xbox could not write it to its hard disk");
+	gd_saveFailed = 0;
+	if (gd.on || screen.open)
+		titleTime = 0x708;                                  /* no film of the game's while somebody types, or waits for the others */
+	pageShow();
+	noteShow();
+	if (gd.on)
+		listShow();
+	if (gd_title() && !screen.open && gd_ready(&slip, 26)) {
 		if (!slip.drawn) {
 			slip.drawn = 1;
 			gd_paint(&slip, 0, 0);
@@ -225,8 +427,8 @@ void gd_picture(void)
 			gd_middle(0, 0, 150, 4, "X  Online Play", WHITE, BOTTOM);
 			gd_painted();
 		}
-		gd_show(&slip, 245, 440, 150, 26, 0);
-	} else
+		gd_show(&slip, 245, 36, 150, 26, 0);
+	} else if (!gd.on)
 		gd_rest(&slip);
 }
 
@@ -273,7 +475,7 @@ static void drawLobby(void)
 			y = Y + 74 + n++ * 44;
 			players += gd_all.c[i].seats;
 			gd_box(X + 20, y, W - 40, 38, 0xFF2C100A);
-			gd_draw(1, X + 32, y + 6, gd_all.c[i].name[0] ? gd_all.c[i].name : i ? "A friend" : "The host", i == gd_room.slot ? YELLOW : WHITE, 0xFF2C100A);
+			gd_draw(1, X + 32, y + 6, nameOf(i), i == gd_room.slot ? YELLOW : WHITE, 0xFF2C100A);
 			if (gd_all.c[i].seats > 1) {
 				strcpy(s, "2 players");
 				s[0] = '0' + gd_all.c[i].seats;
@@ -288,9 +490,9 @@ static void drawLobby(void)
 	if (players > GD_PLAYERS)
 		gd_middle(0, X, W, Y + 254, "Four can play: the last ones have to watch the others", RED, BOTTOM);
 	if (gd_room.slot)
-		gd_middle(0, X, W, Y + 274, "The host begins      B  Leave", PALE, BOTTOM);
+		gd_middle(0, X, W, Y + 274, "The host begins      X  Friends      B  Leave", PALE, BOTTOM);
 	else
-		gd_middle(0, X, W, Y + 274, n > 1 ? "START  Begin      B  Leave" : "Waiting for friends...      B  Leave", n > 1 ? WHITE : PALE, BOTTOM);
+		gd_middle(0, X, W, Y + 274, n > 1 ? "START  Begin      X  Friends      B  Leave" : "X  Invite friends      B  Leave", n > 1 ? WHITE : PALE, BOTTOM);
 }
 
 void gd_lobby(void)
@@ -298,8 +500,8 @@ void gd_lobby(void)
 	gd_pad pads[GD_PLAYERS];
 	int i, b, now, mask, seats, frames;
 	unsigned int h;
-
 	static gd_file mine[GD_FILES] = { 0 };
+	static gd_sheet lobby = { 0 };
 
 	gd_savesRead(mine);
 	gd_roomInit();
@@ -311,13 +513,11 @@ void gd_lobby(void)
 				now |= gd_buttons(&pads[i]);
 				seats++;
 			}
-		if (screen.quiet) {
-			b = 0;
-			screen.quiet = now != 0;
-		} else
-			b = fresh(now);
+		b = page(now) ? 0 : fresh(now);
 		if (b & NO)
 			gd_again(GD_NORMAL, NULL);
+		if (b & OTHER && gd_room.state == GD_INSIDE)
+			gd_friendsOpen();
 		gd_lock();
 		if (gd_room.state == GD_INSIDE) {
 			memcpy(gd_files[gd_room.slot], mine, sizeof(mine));
@@ -332,17 +532,20 @@ void gd_lobby(void)
 				gd_begin();
 		}
 		h = mix(mix(2166136261u, (void *)&gd_room.state, 8), gd_all.c, sizeof(gd_all.c));
-		if (gd_ready(&panel, H) && panel.drawn != h) {
-			panel.drawn = h;
-			gd_paint(&panel, X, Y);
+		if (gd_ready(&lobby, H) && lobby.drawn != h) {
+			lobby.drawn = h;
+			gd_paint(&lobby, X, Y);
 			drawLobby();
 			gd_painted();
 		}
 		i = gd_all.begun;
 		gd_unlock();
 		gameClear(0, NULL, 0xF3, 0xFF100404, 1.0f, 0);
-		if (panel.memory)
-			gd_show(&panel, X, Y, W, H, 0);
+		if (lobby.memory && !screen.open)
+			gd_show(&lobby, X, Y, W, H, 0);
+		gd_socialStep();
+		pageShow();
+		noteShow();
 		gameSwap(0);
 		if (i)
 			break;
@@ -352,10 +555,31 @@ void gd_lobby(void)
 		gameClear(0, NULL, 0xF3, 0, 1.0f, 0);
 		gameSwap(0);
 	}
-	while (panel.memory)
-		gd_rest(&panel);
+	screen.open = CLOSED;
+	while (lobby.memory)
+		gd_rest(&lobby);
 }
 
+/* the game stands still because somebody's controllers are not known yet: after a second say who it is, over the picture that is there */
 void gd_stall(int ms)
 {
+	static int at = 0;
+	int i, who = -1;
+
+	if (ms < 1000 || (int)GetTickCount() - at < 250 || !gd_ready(&slip, 60))
+		return;
+	at = GetTickCount();
+	for (i = 0; i < GD_CONSOLES; i++)
+		if (i != gd_all.me && gd_all.c[i].here && !gd_all.c[i].gone && gd_all.c[i].heard <= gd.step)
+			who = i;
+	if (slip.drawn != (unsigned int)(who + 100)) {
+		slip.drawn = who + 100;
+		gd_paint(&slip, 0, 0);
+		gd_panel(0, 0, 300, 56);
+		gd_middle(0, 0, 300, 9, "Waiting for", PALE, TOP);
+		gd_middle(0, 0, 300, 29, who < 0 ? "the others" : nameOf(who), YELLOW, UNDER);
+		gd_painted();
+	}
+	gd_show(&slip, 170, 30, 300, 56, 1);
+	gameKick(gameDevice);
 }

@@ -56,9 +56,21 @@ static void turn(void)
 	int state;
 
 	gd_room.polls++;
+	gd_socialNet();
+	gd_updateNet();
 	if (gd_room.state == GD_OFF && (gd_start.role == GD_HOST || gd_start.role == GD_JOIN)) {
-		if (gd_start.role == GD_JOIN)
-			strcpy(gd_room.code, gd_start.code);
+		if (gd_start.role == GD_JOIN) {                     /* to be shown as the host's: ABCD-EFGH-JKLM */
+			const char *p;
+			int n = 0;
+
+			for (p = gd_start.code; *p && n < NP_CODE_SIZE - 1; p++)
+				if (*p != '-') {
+					if (n == 4 || n == 9)
+						gd_room.code[n++] = '-';
+					gd_room.code[n++] = *p;
+				}
+			gd_room.code[n] = 0;
+		}
 		online_net_start(gd_room.server, (uint16_t)gd_room.port, gd_room.address, 0);
 		gd_room.state = GD_STARTING;
 	}
@@ -101,6 +113,8 @@ static void turn(void)
 static DWORD __stdcall thread(void *unused)
 {
 	for (;;) {
+		if (!stopped)
+			gd_socialFile();
 		gd_lock();
 		if (!stopped)
 			turn();

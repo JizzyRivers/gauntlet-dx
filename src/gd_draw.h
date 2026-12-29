@@ -2,6 +2,9 @@
 #ifndef GD_DRAW_H
 #define GD_DRAW_H
 enum { UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8, YES = 16, NO = 32, GO = 64, OTHER = 128 };
+enum { CLOSED, MENU, CODE, LEAVE, FRIENDS, NAME, READ, WRITE, TYPE, UPDATE };      /* our pages, gd_screens.c: online play, a room's code, out of the game; friends, a name, a message, a ready one, one to type; a newer build */
+void gd_open(int which);
+int gd_opened(void);
 #define WHITE 0xFFFFFFFF
 #define PALE 0xFFE8C890
 #define YELLOW 0xFFFFD860

@@ -87,6 +87,44 @@ void gd_seats(int seats);                   /* how many play here */
 int gd_begin(void);                         /* the host: now. 0: not yet possible */
 void gd_exchange(void);                     /* the game's thread, once a step: fills gd.pads and gd.mask */
 
+/* gd_friends.c */
+typedef struct gd_socialState {
+	volatile int wanted, asked, file, again;                    /* file: 1 to be read, 2 read; again: look for an account once more */
+	volatile int state, tried;              /* SOCIAL_.. */
+	char name[GD_NAME];                     /* this player's: of the account, or what the Xbox is called */
+	int testPort;                           /* tests: the store is here, nothing runs without it */
+	unsigned char testAddress[4];
+	char testKey[161];
+} gd_socialState;
+extern gd_socialState gd_social;
+#define GD_NOTE_W 380
+#define GD_NOTE_H 48
+void gd_socialFile(void);                   /* the room's thread, before it takes the lock */
+void gd_socialNet(void);                    /* and with it */
+void gd_socialStep(void);                   /* the game's thread, once a frame */
+int gd_canInvite(void);
+void gd_friendsOpen(void);
+void gd_friendsInput(int b);
+void gd_friendsDraw(void);
+unsigned int gd_friendsShows(void);
+int gd_noteShows(void);
+void gd_noteDraw(int x, int y);
+void gd_note(const char *head, const char *text);
+/* gd_score.c */
+typedef struct gd_scoreState { char level[4]; int from, won, told; } gd_scoreState;       /* "g1", "" in the tower; the step it began with; how many levels the store was told of */
+extern gd_scoreState gd_score;
+void gd_scoreStep(void);
+char *gd_place(char *text, int size);       /* where the heroes are, in words */
+/* gd_update.c */
+#define GD_VERSION "1"                      /* version in recomp.ini, and the tag of the release: build-1 */
+extern char gd_updateNew[];                 /* the version that is out, "" when this is the newest one or nobody knows */
+void gd_updateNet(void);
+void gd_updateStep(void);
+void gd_updateOpen(void);
+void gd_updateInput(int b);
+void gd_updateDraw(void);
+unsigned int gd_updateShows(void);
+
 /* gd_saves.c */
 #define GD_FILES 8
 #define GD_SAVE 0x2A74
@@ -99,6 +137,8 @@ void gd_savesRead(gd_file files[GD_FILES]);
 void gd_saveSaid(int slot, const unsigned char *data, int size);
 
 /* gd_screens.c */
+int gd_title(void);                         /* the title or its menu is there */
+void gd_gamePads(gd_pad pads[GD_PLAYERS], int mask);        /* online: what the player does with our pages is not for the game */
 void gd_lobby(void);                        /* before the first step: until the game begins, or the console starts anew */
 void gd_titlePad(gd_pad *p);                /* what a controller of this console does while the game runs alone: ours or the game's? */
 void gd_picture(void);                      /* just before a frame is shown */

@@ -14,11 +14,14 @@ A console that is gone ends for all others after the same step: the last that an
 #define RING 128
 #define PAD 6
 #define TAIL 40
+#define LEAVING 64                          /* steps */
+#define gamePlayerOut ((void (__cdecl *)(int))0x6A190)
 #define HELLO (2 + GD_NAME + sizeof(gd_file) * GD_FILES)
 #define SUM_FROM 0xB89000
 #define SUM_TO 0xBED380
 #define SUM_PART 0x2000
-#define SUM_NOT 0xBDF2C0                    /* from here to 0xBDF33F: where the sound has its buffers, not the same everywhere */
+/* what the sound does is not the same everywhere, and nothing else depends on it: which music comes next, its own variables, what it has counted */
+static const unsigned int notSummed[][2] = { { 0xBD4884, 0xBD4888 }, { 0xBD4AD0, 0xBD4AD4 }, { 0xBDF2C0, 0xBDFBA0 }, { 0xBED370, 0xBED378 }, { SUM_TO, SUM_TO } };
 
 gd_party gd_all = { 0, 0, 0, 3 };
 static unsigned char inputs[GD_CONSOLES][RING][GD_PLAYERS * PAD] = { 0 };
@@ -81,8 +84,9 @@ void gd_seats(int seats)
 	int i;
 
 	gd_all.c[gd_room.slot].here = 1;
-	if (gd_all.c[gd_room.slot].seats == seats || gd_all.begun)
+	if (gd_all.begun || gd_all.c[gd_room.slot].seats == seats && !strcmp(gd_all.c[gd_room.slot].name, gd_social.name))
 		return;
+	strcpy(gd_all.c[gd_room.slot].name, gd_social.name);
 	gd_all.c[gd_room.slot].seats = seats;
 	for (i = 0; i < GD_CONSOLES; i++)
 		if (i != gd_room.slot && gd_all.c[i].here)
@@ -297,15 +301,18 @@ void gd_lockTurn(void)
 /* a part of the game's memory each step, all of it in 51 */
 static void sum(int step)
 {
-	const unsigned int *p, *end;
-	unsigned int s = 0;
-	int part = step % ((SUM_TO - SUM_FROM + SUM_PART - 1) / SUM_PART);
+	unsigned int from = SUM_FROM + step % ((SUM_TO - SUM_FROM + SUM_PART - 1) / SUM_PART) * SUM_PART, to = min(from + SUM_PART, SUM_TO), end, s = 0;
+	const unsigned int *p;
+	int i;
 
-	p = (const unsigned int *)(SUM_FROM + part * SUM_PART);
-	end = (const unsigned int *)min(SUM_FROM + (part + 1) * SUM_PART, SUM_TO);
-	for (; p < end; p++)
-		if ((unsigned int)p - SUM_NOT >= 0x80)
+	for (i = 0; from < to; i++) {
+		end = min(to, notSummed[i][0]);
+		for (p = (const unsigned int *)from; p < (const unsigned int *)end; p++)
 			s = (s << 5 | s >> 27) + *p;
+		if (end == to)
+			break;
+		from = max(from, notSummed[i][1]);
+	}
 	ours[step % RING].step = step;
 	ours[step % RING].sum = s;
 	summed = step;
@@ -325,8 +332,9 @@ void gd_exchange(void)
 {
 	gd_pad pads[GD_PLAYERS];
 	unsigned char mine[GD_PLAYERS * PAD];
-	int i, c, mask = gd_localPads(pads), since = GetTickCount(), waited;
+	int i, c, n, out = 0, mask = gd_localPads(pads), since = GetTickCount(), waited;
 
+	gd_gamePads(pads, mask);
 	for (i = c = 0; i < GD_PLAYERS; i++)                /* those that are plugged in, in their order */
 		if (mask & 1 << i)
 			pack(mine + c++ * PAD, &pads[i]);
@@ -351,12 +359,21 @@ void gd_exchange(void)
 		c = gd_all.seat[i].console;
 		if (c < 0)
 			continue;
-		if (c != gd_all.me && gd_all.c[c].heard <= gd.step)     /* gone */
-			continue;
 		gd.mask |= 1 << i;
+		if (c != gd_all.me && gd_all.c[c].heard <= gd.step) {   /* gone: its hero closes what it has open, and goes too. The controller stays, or the game asks for it */
+			n = gd.step - gd_all.c[c].heard;
+			if (n < LEAVING && n % 8 < 3)
+				gd.pads[i].analog[XINPUT_GAMEPAD_B] = 255;
+			if (n == LEAVING)
+				out |= 1 << i;
+			continue;
+		}
 		unpack(&gd.pads[i], inputs[c][gd.step % RING] + gd_all.seat[i].pad * PAD);
 	}
 	gd_unlock();
+	for (i = 0; i < GD_PLAYERS; i++)
+		if (out & 1 << i && *(int *)(0xBB4F60 + i * 0x6140 + 0xE8))
+			gamePlayerOut(i);
 	waited = GetTickCount() - since;
 	gd_all.waited += waited;
 	gd_all.longest = max(gd_all.longest, waited);

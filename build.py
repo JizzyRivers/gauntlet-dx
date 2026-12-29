@@ -14,8 +14,8 @@ HERE = os.path.dirname(os.path.abspath(__file__)); C = json.load(open(os.path.jo
 XBE_SHA = "0982be1a51a045af36032dc98e3a3af37fcadae9f103d1443bd480700a4c6e76"
 BASE, NEW_VA, SECTION, SECTOR = 0x10000, 0xC01000, b"GDDX", 2048
 FLAGS = ["/nologo", "/c", "/O2", "/G6", "/arch:SSE", "/Gy", "/GF", "/MT", "/W3", "/D_XBOX", "/DNDEBUG", "/DNP_MAX_PEERS=3", "/we4013"]
-SOURCES = [("src/gd_start.c", []), ("src/gd_pads.c", []), ("src/gd_step.c", []), ("src/gd_lock.c", []), ("src/gd_saves.c", []), ("src/gd_draw.c", []), ("src/gd_screens.c", []), ("src/gd_room.c", []), ("src/gd_sdk.c", []),
-           ("netplay/game/online_net.c", []), ("netplay/game/online_netplay.cpp", ["/TP"])]
+SOURCES = [("src/gd_start.c", []), ("src/gd_pads.c", []), ("src/gd_step.c", []), ("src/gd_lock.c", []), ("src/gd_saves.c", []), ("src/gd_draw.c", []), ("src/gd_screens.c", []), ("src/gd_room.c", []), ("src/gd_friends.c", []), ("src/gd_update.c", []), ("src/gd_score.c", []), ("src/online_latest.c", []), ("src/gd_sdk.c", []),
+           ("netplay/game/online_net.c", []), ("netplay/game/online_store.c", []), ("netplay/game/online_netplay.cpp", ["/TP"])]
 LIBS = ["xnet.lib", "xapilib.lib", "libcmt.lib"]
 GAME = {"_GetLastError@0": 0xB38F5, "_SetLastError@4": 0xB391D, "__tls_index": 0x1A7D64}                                                                      # the game's own, for each thread
 CALLS = {}

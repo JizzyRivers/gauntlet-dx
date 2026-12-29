@@ -5,8 +5,8 @@
 
 #define gameMode (*(int *)0xBD4D60)
 #define PLAY 0x4010
-#define VICTORY 0x4011
-#define STATS 0x4016
+#define OVER 0x4014
+#define GAVE_UP 11
 #define gameRealm (*(int *)0x135594)
 #define gameLevel (*(char **)0x13563C)      /* its data: +8 "G1", +0x14 "Fields" */
 #define PLAYER(i) (0xBB4F60 + (i) * 0x6140)
@@ -113,39 +113,37 @@ static void tell(void)
 	gd_score.told++;
 }
 
-/* once a step. A level begins with its first step of play and is over when another one, or the tower, is there; it is won when the game shows its victory or
-the numbers of it */
+/* once a step. A level begins with its first step of play and is over when the game goes on to anything else (the shop, a map, the tower). It is won unless
+somebody gave it up in the menu or everybody died */
 void gd_scoreStep(void)
 {
 	const char *l = level();
-	int i;
+	int i, playing = gameMode == PLAY;
 
 	if (!gd.on || !gd_all.begun)
 		return;
-	if (gd_score.level[0]) {
-		if (gameMode == VICTORY || gameMode == STATS)
-			gd_score.won = 1;
-		if (gameMode == PLAY && (!l || l[8] + 32 != gd_score.level[0] || l[9] != gd_score.level[1])) {
+	if (gd_score.level[0] && !playing) {
+		gd_score.won = gameMode != OVER;
+		for (i = 0; i < GD_PLAYERS; i++)
+			if (PLAYS(PLAYER(i)) == GAVE_UP)
+				gd_score.won = 0;
+		if (gd.step - gd_score.from > 30)
 			tell();
-			gd_score.level[0] = 0;
-		} else if (l)
-			look(last);
+		gd_score.level[0] = 0;
 	}
-	if (!gd_score.level[0] && gameMode == PLAY && l) {
+	if (!playing || !l)
+		return;
+	if (!gd_score.level[0]) {
 		memset(first, 0, sizeof(first));
 		memset(last, 0, sizeof(last));
-		look(first);
 		gd_score.level[0] = (char)(l[8] + 32);
 		gd_score.level[1] = l[9];
 		gd_score.level[2] = 0;
 		gd_score.from = gd.step;
 		gd_score.won = 0;
-	} else if (gd_score.level[0])
-		for (i = 0; i < GD_PLAYERS; i++)
-			if (!first[i].here && PLAYS(PLAYER(i))) {                   /* came in later */
-				counts now[GD_PLAYERS] = { 0 };
-
-				look(now);
-				first[i] = now[i];
-			}
+	}
+	look(last);
+	for (i = 0; i < GD_PLAYERS; i++)
+		if (!first[i].here)                                     /* the start, or somebody who came in later */
+			first[i] = last[i];
 }

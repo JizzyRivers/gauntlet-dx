@@ -332,6 +332,7 @@ void gd_exchange(void)
 {
 	gd_pad pads[GD_PLAYERS];
 	unsigned char mine[GD_PLAYERS * PAD];
+	static int told = 0;
 	int i, c, n, out = 0, mask = gd_localPads(pads), since = GetTickCount(), waited;
 
 	gd_gamePads(pads, mask);
@@ -374,6 +375,10 @@ void gd_exchange(void)
 	for (i = 0; i < GD_PLAYERS; i++)
 		if (out & 1 << i && *(int *)(0xBB4F60 + i * 0x6140 + 0xE8))
 			gamePlayerOut(i);
+	if (gd_all.apart && !told) {
+		told = 1;
+		gd_note("The games are no longer the same", "Save your heroes, then host a new game");
+	}
 	waited = GetTickCount() - since;
 	gd_all.waited += waited;
 	gd_all.longest = max(gd_all.longest, waited);

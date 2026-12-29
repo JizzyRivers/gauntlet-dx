@@ -23,8 +23,11 @@ friends need an account: link ur xbox in [proteus](https://github.com/JizzyRiver
 
 ## what works, what aint proven
 
-all of this ran in xemu, on one pc. **no real xbox has played it yet**
+most of this ran in xemu, on one pc. **one real xbox has played it so far**, a debug one
 
+- the real xbox hosted n xemu joined: the tower n 24 levels, at least one from every realm, a fight in each. both games the same the whole way, full speed, no crash. it quit in the middle of a level n the other one just played on
+- two real xboxes together: nobody tried yet. joinin from a real one, a normal retail xbox n the real server neither
+- the first time into the tower takes a while on a real xbox, like 20 seconds. everybody waits for the slowest one
 - all 59 levels, bosses n secret ones too, 2 consoles in one sittin: 78,845 steps, a fight in every level, both games the same the whole way. one of em did its math a lil wrong on purpose, like a real xbox next to an emulator
 - 3 consoles n 4 consoles: a few levels each, the dragon too, same thing
 - 2 on one couch n a third one online works

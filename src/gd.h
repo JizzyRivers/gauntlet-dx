@@ -117,7 +117,7 @@ extern gd_scoreState gd_score;
 void gd_scoreStep(void);
 char *gd_place(char *text, int size);       /* where the heroes are, in words */
 /* gd_update.c */
-#define GD_VERSION "1"                      /* version in recomp.ini, and the tag of the release: build-1 */
+#define GD_VERSION "2"                      /* version in recomp.ini, and the tag of the release: build-2 */
 extern char gd_updateNew[];                 /* the version that is out, "" when this is the newest one or nobody knows */
 void gd_updateNet(void);
 void gd_updateStep(void);

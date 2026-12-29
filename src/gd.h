@@ -36,10 +36,11 @@ int gd_buttons(const gd_pad *p);            /* UP.. of gd_draw.h */
 
 /* gd_room.c: the room, on a thread of its own */
 enum { GD_OFF, GD_STARTING, GD_ENTERING, GD_INSIDE, GD_FAILED };
+#define GD_LOST 2001                        /* the server went away while the room was open */
 typedef struct gd_roomState
 {
 	volatile int state;                     /* GD_OFF.. */
-	volatile int error;                     /* np_error; 1000 + an online_net state; 2000 no memory */
+	volatile int error;                     /* np_error; 1000 + an online_net state; 2000 no memory; GD_LOST */
 	int slot;                               /* 0: this console opened it */
 	char code[NP_CODE_SIZE + 1];
 	int polls;
@@ -52,7 +53,7 @@ extern netplay gd_netplay;
 void gd_lock(void);
 void gd_unlock(void);
 void gd_roomInit(void);
-void gd_roomStop(void);                     /* before the console starts something else */
+void gd_roomStop(int bye);                     /* before the console starts something else */
 
 /* gd_lock.c: who is there, and every console's controllers for every step. Everything with the lock held, but gd_exchange */
 #define GD_CONSOLES 4
@@ -102,6 +103,7 @@ extern gd_socialState gd_social;
 #define GD_NOTE_H 48
 void gd_socialFile(void);                   /* the room's thread, before it takes the lock */
 void gd_socialNet(void);                    /* and with it */
+void gd_socialBye(void);                     /* friends see at once that this player is gone */
 void gd_socialStep(void);                   /* the game's thread, once a frame */
 int gd_canInvite(void);
 void gd_friendsOpen(void);

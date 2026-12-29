@@ -31,7 +31,7 @@ gd_socialState gd_social = { 0 };
 static char key[161] = "";                  /* link.txt's text, between reading it and using it */
 static char version[12] = "";
 static row rows[MOST];
-static int count = 0, at = 0, moved = 0, top = 0, state = 0, more = 0, sure = 0;
+static int count = 0, at = 0, moved = 0, top = 0, state = 0, down = 0, more = 0, sure = 0;
 static char user[64] = "";
 static char met[MET][SOCIAL_NAME] = { "" };
 static struct { char head[48], text[96]; } notes[NOTES];
@@ -200,6 +200,31 @@ void gd_socialNet(void)
 	gd_social.state = online_store.state;
 	if (online_store.state == SOCIAL_NOT_LINKED || online_store.state == SOCIAL_REFUSED)
 		online_store_stop();
+}
+
+/* friends are not to see where this player was until the game has started again. Waits for the store's answer, a second at most, and not at all
+when the store does not answer anyway */
+void gd_socialBye(void)
+{
+	DWORD since = GetTickCount();
+	int said = 0, done = 0;
+
+	while (!done && GetTickCount() - since < 1000) {
+		gd_lock();
+		if (!online_store_running() || online_store.state != SOCIAL_ON || online_store.failures)
+			done = 1;
+		else {
+			if (!said && !online_store.waiting) {               /* what is on its way has to be answered first */
+				online_social_bye(&online_store);
+				said = 1;
+			}
+			online_store_poll();
+			done = said && !online_store.waiting && !online_store.queued;
+		}
+		gd_unlock();
+		if (!done)
+			Sleep(5);
+	}
 }
 
 /* ---- where the player is ---- */
@@ -698,7 +723,7 @@ void gd_friendsInput(int b)
 		gd_open(CLOSED);
 		return;
 	}
-	if (state != SOCIAL_ON || !count)
+	if (state != SOCIAL_ON || down || !count)
 		return;
 	if (b & UP) at = (at + count - 1) % count;
 	if (b & DOWN) at = (at + 1) % count;
@@ -784,7 +809,7 @@ unsigned int gd_friendsShows(void)
 	unsigned int h = 2166136261u;
 	int i;
 
-	MIX(state); MIX(at); MIX(top); MIX(count); MIX(sure); MIX(sign); MIX(gd_canInvite()); MIX(more);
+	MIX(state); MIX(down); MIX(at); MIX(top); MIX(count); MIX(sure); MIX(sign); MIX(gd_canInvite()); MIX(more);
 	h = mixText(mixText(h, typed), user);
 	MIX(gd_opened()); MIX(letter); MIX(choice); MIX(reading.id);
 	h = mixText(mixText(h, message), who);
@@ -841,7 +866,10 @@ void gd_friendsDraw(void)
 			gd_draw(0, 134, 170 + i * 28, notLinked[i], i ? WHITE : PALE);
 	} else if (state == SOCIAL_REFUSED)
 		gd_middle(0, 110, 420, 220, "This version is too old for the store", RED);
-	else if (state != SOCIAL_ON)
+	else if (down) {
+		gd_middle(0, 110, 420, 206, "The store does not answer right now.", RED);
+		gd_middle(0, 110, 420, 234, "It keeps trying", PALE);
+	} else if (state != SOCIAL_ON)
 		gd_middle(1, 110, 420, 214, "Connecting...", WHITE);
 	else {
 		head[0] = 0;
@@ -920,6 +948,13 @@ void gd_socialStep(void)
 		return;
 	gd_lock();
 	state = gd_social.state;
+	{                                                           /* no answer from the store: its failures, or no address for it at all */
+		static DWORD since = 0;
+
+		if (state != SOCIAL_CONNECTING || !since)
+			since = GetTickCount();
+		down = online_store.failures > 2 || state == SOCIAL_CONNECTING && GetTickCount() - since > 20000;
+	}
 	if (online_store_running()) {
 		where();
 		calls();

@@ -106,7 +106,7 @@ static void turn(void)
 		case NP_EVENT_FAILED:
 			if (event.error == NP_ERROR_GONE && gd_all.begun)              /* those here already carry on */
 				break;
-			end(event.error);
+			end(event.error == NP_ERROR_GONE && gd_room.state == GD_INSIDE ? GD_LOST : event.error);
 			return;
 		}
 	}
@@ -142,7 +142,7 @@ void gd_roomInit(void)
 	}
 }
 
-void gd_roomStop(void)
+void gd_roomStop(int bye)
 {
 	int i;
 
@@ -153,6 +153,8 @@ void gd_roomStop(void)
 	if (gd_room.state == GD_ENTERING || gd_room.state == GD_INSIDE)
 		online_np_leave(&gd_netplay);
 	gd_unlock();
+	if (bye)
+		gd_socialBye();
 	for (i = 0; i < 50; i++)                                    /* so that the farewell gets out */
 		Sleep(1);
 	gd_lock();                                                  /* for good */

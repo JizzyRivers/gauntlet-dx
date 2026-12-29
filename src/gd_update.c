@@ -150,6 +150,7 @@ static void toProteus(void)
 
 	if (!find() || !page && !(page = (launchPage *)MmAllocateContiguousMemory(4096)))
 		return;
+	gd_socialBye();
 	gd_lock();                                                  /* for good: the network is not to start again */
 	online_latestStop();
 	if (online_store_running())

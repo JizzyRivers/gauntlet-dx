@@ -61,7 +61,7 @@ void gd_again(int role, const char *code)
 
 	if (!page && !(page = (launchPage *)MmAllocateContiguousMemory(4096)))
 		return;
-	gd_roomStop();
+	gd_roomStop(role == GD_NORMAL);                             /* else friends see the next room in a moment */
 	*LaunchDataPage = page;
 	MmPersistContiguousMemory(page, 4096, TRUE);
 	memset(page, 0, sizeof(*page));

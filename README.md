@@ -25,7 +25,7 @@ friends need an account: link ur xbox in [proteus](https://github.com/JizzyRiver
 
 all of this ran in xemu, on one pc. **no real xbox has played it yet**
 
-- all 57 levels, bosses n secret ones too, 2 consoles in one sittin: 78,276 steps, a fight in every level, both games the same the whole way
+- all 59 levels, bosses n secret ones too, 2 consoles in one sittin: 78,845 steps, a fight in every level, both games the same the whole way. one of em did its math a lil wrong on purpose, like a real xbox next to an emulator
 - 3 consoles n 4 consoles: a few levels each, the dragon too, same thing
 - 2 on one couch n a third one online works
 - 200 ms ping n 2% lost packets: still full speed

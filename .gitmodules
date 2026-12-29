@@ -1,0 +1,3 @@
+[submodule "netplay"]
+	path = netplay
+	url = ../xboxgames-online.git

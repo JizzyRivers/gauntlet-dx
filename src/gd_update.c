@@ -200,21 +200,21 @@ void gd_updateDraw(void)
 
 	gd_panel(110, 88, 420, 304);
 	words(text, "BUILD ", gd_updateNew, " IS OUT");
-	gd_middle(1, 110, 420, 98, text, WHITE, TOP);
+	gd_head(110, 420, 98, text, WHITE);
 	words(text, "This is build ", GD_VERSION, "");
-	gd_middle(0, 110, 420, 130, text, PALE, TOP);
+	gd_middle(0, 110, 420, 130, text, PALE);
 	if (!where[0]) {
-		gd_middle(0, 110, 420, 196, "It comes with Proteus, which is not on this Xbox.", WHITE, UNDER);
-		gd_middle(0, 110, 420, 224, "Get it on xboxhomebrew.store", WHITE, UNDER);
-		gd_middle(0, 110, 420, 362, "B  Back", PALE, BOTTOM);
+		gd_middle(0, 110, 420, 196, "It comes with Proteus, which is not on this Xbox.", WHITE);
+		gd_middle(0, 110, 420, 224, "Get it on xboxhomebrew.store", WHITE);
+		gd_middle(0, 110, 420, 362, "B  Back", PALE);
 		return;
 	}
 	for (i = 0; i < 2; i++) {
 		y = 172 + i * 76;
-		under = i == later ? 0xFFF8E8C0 : 0xFF2C100A;
+		under = i == later ? BAR_ON : BAR;
 		gd_box(140, y, 360, 60, under);
-		gd_draw(1, 156, y + 4, names[i], i == later ? 0xFF1C0806 : WHITE, under);
-		gd_draw(0, 156, y + 35, about[i], i == later ? 0xFF804020 : PALE, under);
+		gd_draw(1, 156, y + 4, names[i], i == later ? FIELD : WHITE);
+		gd_draw(0, 156, y + 35, about[i], i == later ? BAR_ON_PALE : PALE);
 	}
-	gd_middle(0, 110, 420, 362, "A  Choose      B  Back", PALE, BOTTOM);
+	gd_middle(0, 110, 420, 362, "A  Choose      B  Back", PALE);
 }

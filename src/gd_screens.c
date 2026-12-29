@@ -167,11 +167,11 @@ static int page(int now)
 
 static void choice(int y, int on, const char *name, const char *about)
 {
-	unsigned int under = on ? 0xFFF8E8C0 : 0xFF2C100A;
+	unsigned int under = on ? BAR_ON : BAR;
 
-	gd_box(X + 30, y, W - 60, 46, under);
-	gd_draw(1, X + 46, y + 1, name, on ? 0xFF401008 : WHITE, under);
-	gd_draw(0, X + 46, y + 26, about, on ? 0xFF804020 : PALE, under);
+	gd_box(X + 18, y, W - 36, 46, under);
+	gd_draw(1, X + 34, y + 1, name, on ? BAR_ON_INK : WHITE);
+	gd_draw(0, X + 34, y + 26, about, on ? BAR_ON_PALE : PALE);
 }
 
 static void drawMenu(void)
@@ -179,8 +179,8 @@ static void drawMenu(void)
 	char s[32];
 
 	gd_panel(X, Y, W, H);
-	gd_middle(1, X, W, Y + 10, "ONLINE PLAY", YELLOW, TOP);
-	gd_middle(0, X, W, Y + 38, "Up to four heroes, on up to four Xboxes", PALE, TOP);
+	gd_head(X, W, Y + 10, "ONLINE PLAY", YELLOW);
+	gd_middle(0, X, W, Y + 38, "Up to four heroes, on up to four Xboxes", PALE);
 	choice(Y + 66, screen.choice == 0, "Host a Game", "You get a code to give to your friends");
 	choice(Y + 116, screen.choice == 1, "Join a Game", "Type the code of a friend's game");
 	choice(Y + 166, screen.choice == 2, "Friends", "Who is playing, invites and messages");
@@ -190,17 +190,17 @@ static void drawMenu(void)
 		strcat(s, " is out");
 		choice(Y + 216, screen.choice == 3, s, "To play together, all need the same build");
 	}
-	gd_middle(0, X, W, Y + 276, "A  Choose      B  Back", PALE, BOTTOM);
+	gd_middle(0, X, W, Y + 276, "A  Choose      B  Back", PALE);
 }
 
 static void drawLeave(void)
 {
 	gd_panel(X, Y, W, H);
-	gd_middle(1, X, W, Y + 12, "LEAVE THE GAME?", YELLOW, TOP);
-	gd_middle(0, X, W, Y + 100, "What your hero has won since the last time", WHITE, UNDER);
-	gd_middle(0, X, W, Y + 122, "you saved in the tower is lost.", WHITE, UNDER);
-	gd_middle(0, X, W, Y + 160, "The others play on.", PALE, UNDER);
-	gd_middle(0, X, W, Y + 274, "A  Leave      B  Play on", PALE, BOTTOM);
+	gd_head(X, W, Y + 12, "LEAVE THE GAME?", YELLOW);
+	gd_middle(0, X, W, Y + 100, "What your hero has won since the last time", WHITE);
+	gd_middle(0, X, W, Y + 122, "you saved in the tower is lost.", WHITE);
+	gd_middle(0, X, W, Y + 160, "The others play on.", PALE);
+	gd_middle(0, X, W, Y + 274, "A  Leave      B  Play on", PALE);
 }
 
 static void drawCode(void)
@@ -209,15 +209,15 @@ static void drawCode(void)
 	int i, x, y, on;
 
 	gd_panel(X, Y, W, H);
-	gd_middle(1, X, W, Y + 12, "JOIN A GAME", YELLOW, TOP);
-	gd_middle(0, X, W, Y + 42, "Type the code that your friend's screen shows", PALE, TOP);
+	gd_head(X, W, Y + 12, "JOIN A GAME", YELLOW);
+	gd_middle(0, X, W, Y + 42, "Type the code that your friend's screen shows", PALE);
 	for (i = 0; i < LETTERS; i++) {
 		x = X + 24 + i * 28 + i / 4 * 22;
 		on = i == screen.count;
-		gd_box(x, Y + 72, 25, 32, on ? 0xFFF0C060 : 0xFF906030);
-		gd_box(x + 1, Y + 73, 23, 30, 0xFF1C0806);
+		gd_box(x, Y + 72, 25, 32, on ? EDGE_ON : EDGE);
+		gd_box(x + 1, Y + 73, 23, 30, FIELD);
 		s[0] = i < screen.count ? screen.code[i] : 0;
-		gd_middle(1, x, 25, Y + 75, s, WHITE, 0xFF1C0806);
+		gd_middle(PLAIN, x, 25, Y + 76, s, WHITE);
 		if (i % 4 == 3 && i < 11)
 			gd_box(x + 31, Y + 87, 12, 2, PALE);
 	}
@@ -225,11 +225,11 @@ static void drawCode(void)
 		x = X + 50 + i % ROW * 41;
 		y = Y + 118 + i / ROW * 32;
 		on = i == screen.key;
-		gd_box(x, y, 34, 28, on ? 0xFFF8E8C0 : 0xFF2C100A);
+		gd_box(x, y, 34, 28, on ? BAR_ON : BAR);
 		s[0] = keys[i];
-		gd_middle(1, x, 34, y + 1, s, on ? 0xFF401008 : PALE, on ? 0xFFF8E8C0 : 0xFF2C100A);
+		gd_middle(PLAIN, x, 34, y + 2, s, on ? BAR_ON_INK : PALE);
 	}
-	gd_middle(0, X, W, Y + 274, screen.count == LETTERS ? "START  Join      B  Delete" : screen.count ? "A  Type      B  Delete" : "A  Type      B  Back", PALE, BOTTOM);
+	gd_middle(0, X, W, Y + 274, screen.count == LETTERS ? "START  Join      B  Delete" : screen.count ? "A  Type      B  Delete" : "A  Type      B  Back", PALE);
 }
 
 static void titleStep(void)
@@ -307,19 +307,19 @@ static const char *nameOf(int i)
 static void drawList(void)
 {
 	char s[32];
-	int i, k, y = LY + 34;
+	int i, k, y = LY + 40;
 
 	gd_panel(LX, LY, LW, LH);
-	gd_middle(1, LX, LW, LY + 6, "PLAYERS", YELLOW, TOP);
+	gd_head(LX, LW, LY + 4, "PLAYERS", YELLOW);
 	for (i = 0; i < GD_PLAYERS; i++) {
 		k = gd_all.seat[i].console;
 		if (k < 0)
 			continue;
-		gd_box(LX + 14, y, LW - 28, 27, 0xFF2C100A);
+		gd_box(LX + 14, y, LW - 28, 27, BAR);
 		s[0] = '1' + i;
 		s[1] = 0;
-		gd_draw(0, LX + 24, y + 5, s, PALE, 0xFF2C100A);
-		gd_draw(0, LX + 46, y + 5, nameOf(k), gd_all.c[k].gone ? PALE : k == gd_all.me ? YELLOW : WHITE, 0xFF2C100A);
+		gd_draw(0, LX + 24, y + 5, s, PALE);
+		gd_draw(0, LX + 46, y + 5, nameOf(k), gd_all.c[k].gone ? PALE : k == gd_all.me ? YELLOW : WHITE);
 		if (gd_all.c[k].gone)
 			strcpy(s, "gone");
 		else if (k == gd_all.me)
@@ -328,10 +328,10 @@ static void drawList(void)
 			strcat(gd_number(s, gd_all.c[k].rtt), " ms");
 			strcat(s, gd_all.c[k].direct ? "" : ", by server");
 		}
-		gd_draw(0, LX + LW - 24 - gd_width(0, s), y + 5, s, PALE, 0xFF2C100A);
+		gd_draw(0, LX + LW - 24 - gd_width(0, s), y + 5, s, PALE);
 		y += 30;
 	}
-	gd_middle(0, LX, LW, LY + LH - 26, "X  Friends      B  Leave the game", PALE, BOTTOM);
+	gd_middle(0, LX, LW, LY + LH - 26, "X  Friends      B  Leave the game", PALE);
 }
 
 static void listShow(void)
@@ -422,9 +422,8 @@ void gd_picture(void)
 		if (!slip.drawn) {
 			slip.drawn = 1;
 			gd_paint(&slip, 0, 0);
-			gd_box(0, 0, 150, 26, 0xFFD09840);
-			gd_box(1, 1, 148, 24, BOTTOM);
-			gd_middle(0, 0, 150, 4, "X  Online Play", WHITE, BOTTOM);
+			gd_panel(0, 0, 150, 26);
+			gd_middle(0, 0, 150, 4, "X  Online Play", WHITE);
 			gd_painted();
 		}
 		gd_show(&slip, 245, 36, 150, 26, 0);
@@ -457,42 +456,42 @@ static void drawLobby(void)
 
 	gd_panel(X, Y, W, H);
 	if (gd_room.state == GD_FAILED) {
-		gd_middle(1, X, W, Y + 12, "ONLINE PLAY", YELLOW, TOP);
-		gd_middle(0, X, W, Y + 130, trouble(), RED, UNDER);
-		gd_middle(0, X, W, Y + 274, "B  Back", PALE, BOTTOM);
+		gd_head(X, W, Y + 12, "ONLINE PLAY", YELLOW);
+		gd_middle(0, X, W, Y + 130, trouble(), RED);
+		gd_middle(0, X, W, Y + 274, "B  Back", PALE);
 		return;
 	}
 	if (gd_room.state != GD_INSIDE) {
-		gd_middle(1, X, W, Y + 12, "ONLINE PLAY", YELLOW, TOP);
-		gd_middle(1, X, W, Y + 126, "Connecting...", WHITE, UNDER);
-		gd_middle(0, X, W, Y + 274, "B  Stop", PALE, BOTTOM);
+		gd_head(X, W, Y + 12, "ONLINE PLAY", YELLOW);
+		gd_middle(1, X, W, Y + 126, "Connecting...", WHITE);
+		gd_middle(0, X, W, Y + 274, "B  Stop", PALE);
 		return;
 	}
-	gd_middle(0, X, W, Y + 10, gd_room.slot ? "You are in the game" : "Give this code to your friends", PALE, TOP);
-	gd_middle(1, X, W, Y + 34, gd_room.code, YELLOW, TOP);
+	gd_middle(0, X, W, Y + 10, gd_room.slot ? "You are in the game" : "Give this code to your friends", PALE);
+	gd_middle(PLAIN, X, W, Y + 36, gd_room.code, YELLOW);
 	for (i = 0; i < GD_CONSOLES; i++)
 		if (gd_all.c[i].here) {
 			y = Y + 74 + n++ * 44;
 			players += gd_all.c[i].seats;
-			gd_box(X + 20, y, W - 40, 38, 0xFF2C100A);
-			gd_draw(1, X + 32, y + 6, nameOf(i), i == gd_room.slot ? YELLOW : WHITE, 0xFF2C100A);
+			gd_box(X + 20, y, W - 40, 38, BAR);
+			gd_draw(1, X + 32, y + 6, nameOf(i), i == gd_room.slot ? YELLOW : WHITE);
 			if (gd_all.c[i].seats > 1) {
 				strcpy(s, "2 players");
 				s[0] = '0' + gd_all.c[i].seats;
-				gd_draw(0, X + 230, y + 11, s, PALE, 0xFF2C100A);
+				gd_draw(0, X + 230, y + 11, s, PALE);
 			}
 			if (i == gd_room.slot)
 				strcpy(s, "this Xbox");
 			else
 				strcat(gd_number(s, gd_all.c[i].rtt), " ms");
-			gd_draw(0, X + W - 32 - gd_width(0, s), y + 11, s, PALE, 0xFF2C100A);
+			gd_draw(0, X + W - 32 - gd_width(0, s), y + 11, s, PALE);
 		}
 	if (players > GD_PLAYERS)
-		gd_middle(0, X, W, Y + 254, "Four can play: the last ones have to watch the others", RED, BOTTOM);
+		gd_middle(0, X, W, Y + 254, "Four can play: the last ones have to watch the others", RED);
 	if (gd_room.slot)
-		gd_middle(0, X, W, Y + 274, "The host begins      X  Friends      B  Leave", PALE, BOTTOM);
+		gd_middle(0, X, W, Y + 274, "The host begins      X  Friends      B  Leave", PALE);
 	else
-		gd_middle(0, X, W, Y + 274, n > 1 ? "START  Begin      X  Friends      B  Leave" : "X  Invite friends      B  Leave", n > 1 ? WHITE : PALE, BOTTOM);
+		gd_middle(0, X, W, Y + 274, n > 1 ? "START  Begin      X  Friends      B  Leave" : "X  Invite friends      B  Leave", n > 1 ? WHITE : PALE);
 }
 
 void gd_lobby(void)
@@ -504,6 +503,7 @@ void gd_lobby(void)
 	static gd_sheet lobby = { 0 };
 
 	gd_savesRead(mine);
+	gd_ownPictures(1);
 	gd_roomInit();
 	screen.quiet = 1;
 	for (;;) {
@@ -556,6 +556,7 @@ void gd_lobby(void)
 		gameSwap(0);
 	}
 	screen.open = CLOSED;
+	gd_ownPictures(0);
 	while (lobby.memory)
 		gd_rest(&lobby);
 }
@@ -581,8 +582,8 @@ void gd_stall(int ms)
 		slip.drawn = who + 100 + leave * 10;
 		gd_paint(&slip, 0, 0);
 		gd_panel(0, 0, 300, 56);
-		gd_middle(0, 0, 300, 9, leave ? "X  Leave.  Waiting for" : "Waiting for", PALE, TOP);
-		gd_middle(0, 0, 300, 29, who < 0 ? "the others" : nameOf(who), YELLOW, UNDER);
+		gd_middle(0, 0, 300, 9, leave ? "X  Leave.  Waiting for" : "Waiting for", PALE);
+		gd_middle(0, 0, 300, 29, who < 0 ? "the others" : nameOf(who), YELLOW);
 		gd_painted();
 	}
 	gd_show(&slip, 170, 30, 300, 56, 1);

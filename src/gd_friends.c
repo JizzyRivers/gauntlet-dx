@@ -448,7 +448,7 @@ static void list(void)
 		if (met[i][0] && k == online_store.count)
 			add(ROW_MET, met[i], "", "played with you", 0, 0);
 	}
-	add(ROW_ADD, "Add a friend", "", "by their name on the store", 0, 0);
+	add(ROW_ADD, "Add a friend", "", "by their store name", 0, 0);
 	if (!moved)                                                 /* what comes in is at the top */
 		at = 0;
 	for (i = 0; moved && had && i < count; i++)                 /* the choice stays with the name */
@@ -574,7 +574,7 @@ static const char *wrap(char *out, int size, const char *s, int width)
 	return s;
 }
 
-static void drawLines(const char *s, int x, int y, int width, int lines, unsigned int under)
+static void drawLines(const char *s, int x, int y, int width, int lines)
 {
 	char out[80];
 
@@ -583,7 +583,7 @@ static void drawLines(const char *s, int x, int y, int width, int lines, unsigne
 
 		if (next == s)
 			break;
-		gd_draw(0, x, y, out, WHITE, under);
+		gd_draw(0, x, y, out, WHITE);
 		s = next;
 	}
 }
@@ -593,7 +593,7 @@ static void drawRead(void)
 	char text[SOCIAL_NOTE], number[12] = "";
 
 	gd_panel(110, 88, 420, 304);
-	gd_middle(1, 110, 420, 98, reading.from, WHITE, TOP);
+	gd_head(110, 420, 98, reading.from, WHITE);
 	if (reading.seconds) {
 		putNumber(number, sizeof(number), reading.seconds);
 		strcpy(text, "A voice message, ");
@@ -603,9 +603,9 @@ static void drawRead(void)
 		plain(text, sizeof(text), reading.text);
 	if (!reading.seconds && strlen(text) >= 119)                /* the store sends the first 120 letters */
 		put(text, sizeof(text), "...");
-	gd_middle(0, 110, 420, 130, "wrote to you", PALE, TOP);
-	drawLines(text, 134, 170, 372, LINES, UNDER);
-	gd_middle(0, 110, 420, 364, "A  Answer      B  Back", PALE, BOTTOM);
+	gd_middle(0, 110, 420, 130, "wrote to you", PALE);
+	drawLines(text, 134, 170, 372, LINES);
+	gd_middle(0, 110, 420, 364, "A  Answer      B  Back", PALE);
 }
 
 static void drawWrite(void)
@@ -614,15 +614,15 @@ static void drawWrite(void)
 	int i, y;
 
 	gd_panel(110, 88, 420, 304);
-	gd_middle(1, 110, 420, 98, who, WHITE, TOP);
-	gd_middle(0, 110, 420, 130, "Send a message", PALE, TOP);
+	gd_head(110, 420, 98, who, WHITE);
+	gd_middle(0, 110, 420, 130, "Send a message", PALE);
 	for (i = 0; i <= READY; i++) {
 		y = 152 + i * 29;
-		under = i == choice ? 0xFFF8E8C0 : 0xFF2C100A;
+		under = i == choice ? BAR_ON : BAR;
 		gd_box(124, y, 392, 27, under);
-		gd_draw(0, 136, y + 5, i ? ready[i - 1] : "Type your own...", i == choice ? 0xFF1C0806 : i ? WHITE : YELLOW, under);
+		gd_draw(0, 136, y + 5, i ? ready[i - 1] : "Type your own...", i == choice ? FIELD : i ? WHITE : YELLOW);
 	}
-	gd_middle(0, 110, 420, 364, choice ? "A  Send      B  Back" : "A  Type      B  Back", PALE, BOTTOM);
+	gd_middle(0, 110, 420, 364, choice ? "A  Send      B  Back" : "A  Type      B  Back", PALE);
 }
 
 static void drawType(void)
@@ -632,27 +632,27 @@ static void drawType(void)
 	int i, x, y, on;
 
 	gd_panel(110, 88, 420, 304);
-	gd_middle(1, 110, 420, 98, who, WHITE, TOP);
-	gd_box(126, 138, 388, 52, 0xFFF0C060);
-	gd_box(127, 139, 386, 50, 0xFF1C0806);
+	gd_head(110, 420, 98, who, WHITE);
+	gd_box(126, 138, 388, 52, EDGE_ON);
+	gd_box(127, 139, 386, 50, FIELD);
 	for (i = 0, x = 136, y = 143; i < 2; i++) {
 		if (!*next && i)
 			break;
 		next = wrap(out, sizeof(out), next, 366);
 		y = 143 + i * 22;
-		gd_draw(0, 136, y, out, WHITE, 0xFF1C0806);
+		gd_draw(0, 136, y, out, WHITE);
 		x = 138 + gd_width(0, out);
 	}
-	gd_box(x, y, 2, 17, 0xFFF0C060);
+	gd_box(x, y, 2, 17, EDGE_ON);
 	for (i = 0; i < KEYS; i++) {
 		x = 126 + i % KEYS_ROW * 32 + 2;
 		y = 204 + i / KEYS_ROW * 36;
 		on = i == letter;
-		gd_box(x, y, 29, 31, on ? 0xFFF8E8C0 : 0xFF2C100A);
+		gd_box(x, y, 29, 31, on ? BAR_ON : BAR);
 		s[0] = keys[i];
-		gd_middle(1, x, 29, y + 2, s, on ? 0xFF1C0806 : PALE, on ? 0xFFF8E8C0 : 0xFF2C100A);
+		gd_middle(1, x, 29, y + 2, s, on ? FIELD : PALE);
 	}
-	gd_middle(0, 110, 420, 364, !message[0] ? "A  Type      X  Space      B  Back" : "A  Type    X  Space    B  Delete    START  Send", PALE, BOTTOM);
+	gd_middle(0, 110, 420, 364, !message[0] ? "A  Type      X  Space      B  Back" : "A  Type    X  Space    B  Delete    START  Send", PALE);
 }
 
 void gd_friendsInput(int b)
@@ -801,21 +801,21 @@ static void drawName(void)
 	int i, x, y, on;
 
 	gd_panel(110, 88, 420, 304);
-	gd_middle(1, 110, 420, 98, "ADD A FRIEND", WHITE, TOP);
-	gd_middle(0, 110, 420, 130, "Their name on xboxhomebrew.store", PALE, TOP);
-	gd_box(126, 160, 388, 34, 0xFFF0C060);
-	gd_box(127, 161, 386, 32, 0xFF1C0806);
-	gd_draw(1, 134, 164, typed, WHITE, 0xFF1C0806);
-	gd_box(136 + gd_width(1, typed), 166, 2, 22, 0xFFF0C060);
+	gd_head(110, 420, 98, "ADD A FRIEND", WHITE);
+	gd_middle(0, 110, 420, 130, "Their name on xboxhomebrew.store", PALE);
+	gd_box(126, 160, 388, 34, EDGE_ON);
+	gd_box(127, 161, 386, 32, FIELD);
+	gd_draw(1, 134, 164, typed, WHITE);
+	gd_box(136 + gd_width(1, typed), 166, 2, 22, EDGE_ON);
 	for (i = 0; i < SIGNS; i++) {
 		x = 142 + i % SIGNS_ROW * 36;
 		y = 210 + i / SIGNS_ROW * 34;
 		on = i == sign;
-		gd_box(x, y, 32, 29, on ? 0xFFF8E8C0 : 0xFF2C100A);
+		gd_box(x, y, 32, 29, on ? BAR_ON : BAR);
 		s[0] = signs[i];
-		gd_middle(1, x, 32, y + 1, s, on ? 0xFF1C0806 : PALE, on ? 0xFFF8E8C0 : 0xFF2C100A);
+		gd_middle(1, x, 32, y + 1, s, on ? FIELD : PALE);
 	}
-	gd_middle(0, 110, 420, 362, !typed[0] ? "A  Type      B  Back" : strlen(typed) < 3 ? "A  Type      B  Delete" : "A  Type      B  Delete      START  Ask", PALE, BOTTOM);
+	gd_middle(0, 110, 420, 362, !typed[0] ? "A  Type      B  Back" : strlen(typed) < 3 ? "A  Type      B  Delete" : "A  Type      B  Delete      START  Ask", PALE);
 }
 
 void gd_friendsDraw(void)
@@ -835,37 +835,37 @@ void gd_friendsDraw(void)
 	case TYPE: drawType(); return;
 	}
 	gd_panel(110, 88, 420, 304);
-	gd_middle(1, 110, 420, 98, "FRIENDS", WHITE, TOP);
+	gd_head(110, 420, 98, "FRIENDS", WHITE);
 	if (state == SOCIAL_NOT_LINKED) {
 		for (i = 0; i < 5; i++)
-			gd_draw(0, 134, 170 + i * 28, notLinked[i], i ? WHITE : PALE, UNDER);
+			gd_draw(0, 134, 170 + i * 28, notLinked[i], i ? WHITE : PALE);
 	} else if (state == SOCIAL_REFUSED)
-		gd_middle(0, 110, 420, 220, "This version is too old for the store", RED, UNDER);
+		gd_middle(0, 110, 420, 220, "This version is too old for the store", RED);
 	else if (state != SOCIAL_ON)
-		gd_middle(1, 110, 420, 214, "Connecting...", WHITE, UNDER);
+		gd_middle(1, 110, 420, 214, "Connecting...", WHITE);
 	else {
 		head[0] = 0;
 		put(head, sizeof(head), "You are ");
 		put(head, sizeof(head), user);
-		gd_middle(0, 110, 420, 128, head, PALE, TOP);
+		gd_middle(0, 110, 420, 128, head, PALE);
 		for (i = top; i < count && i < top + ROWS; i++) {
 			r = &rows[i];
 			y = 152 + (i - top) * 29;
 			on = i == at;
-			under = on ? 0xFFF8E8C0 : 0xFF2C100A;
+			under = on ? BAR_ON : BAR;
 			gd_box(124, y, 392, 27, under);
 			if (r->kind == ROW_FRIEND)
 				gd_box(131, y + 9, 9, 9, r->online ? on ? 0xFF10A040 : GREEN : on ? 0xFFB0A080 : 0xFF705038);
-			gd_draw(0, 148, y + 5, r->name, on ? 0xFF1C0806 : r->kind <= ROW_ASK ? YELLOW : WHITE, under);
+			gd_draw(0, 148, y + 5, r->name, on ? FIELD : r->kind <= ROW_ASK ? YELLOW : WHITE);
 			strcpy(head, r->text);
 			for (y = strlen(head); y > 1 && gd_width(0, head) > 356 - gd_width(0, r->name) - 14; )
 				head[--y] = 0;
 			y = 152 + (i - top) * 29;
-			gd_draw(0, 508 - gd_width(0, head), y + 5, head, on ? 0xFF804020 : r->open ? GREEN : PALE, under);
+			gd_draw(0, 508 - gd_width(0, head), y + 5, head, on ? BAR_ON_PALE : r->open ? GREEN : PALE);
 		}
 		if (top + ROWS < count || top) {                            /* there is more: a bar */
-			gd_box(520, 152, 3, ROWS * 29 - 2, 0xFF2C100A);
-			gd_box(520, 152 + top * (ROWS * 29 - 2) / count, 3, ROWS * (ROWS * 29 - 2) / count, 0xFFF0C060);
+			gd_box(520, 152, 3, ROWS * 29 - 2, BAR);
+			gd_box(520, 152 + top * (ROWS * 29 - 2) / count, 3, ROWS * (ROWS * 29 - 2) / count, EDGE_ON);
 		}
 		r = &rows[at];
 		if (sure)
@@ -884,7 +884,7 @@ void gd_friendsDraw(void)
 		else
 			help = "A  Add      B  Back";
 	}
-	gd_middle(0, 110, 420, 364, help, PALE, BOTTOM);
+	gd_middle(0, 110, 420, 364, help, PALE);
 }
 
 /* ---- a word over everything, for some seconds ---- */
@@ -897,11 +897,11 @@ void gd_noteDraw(int x, int y)
 	int n;
 
 	gd_panel(x, y, GD_NOTE_W, GD_NOTE_H);
-	gd_draw(0, x + 14, y + 5, notes[0].head, YELLOW, TOP);
+	gd_draw(0, x + 14, y + 5, notes[0].head, YELLOW);
 	strcpy(text, notes[0].text);
 	for (n = strlen(text); n > 1 && gd_width(0, text) > GD_NOTE_W - 28; )
 		text[--n] = 0;
-	gd_draw(0, x + 14, y + 25, text, WHITE, UNDER);
+	gd_draw(0, x + 14, y + 25, text, WHITE);
 }
 
 /* once a frame, on the game's thread */

@@ -344,8 +344,11 @@ void gd_show(const gd_sheet *from, int x, int y, int w, int h, int front)
 		k = &whole;
 		n = 1;
 	}
-	x -= SIDE;
-	y -= ROLL;
+	/* our places are for 640 x 480: with the 720p patch it goes in the middle */
+	x += (int)((to->Size & 0xFFF) + 1 - 640) / 2 - SIDE;
+	y += (int)((to->Size >> 12 & 0xFFF) + 1 - 480) / 2 - ROLL;
+	if (x + SIDE < 0 || y + ROLL < 0)
+		return;
 	for (i = 0; i < n; i++, k++) {
 		p = device[0];
 		if (p >= device[1])

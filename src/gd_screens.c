@@ -57,7 +57,7 @@ static const char *trouble(void)
 	switch (gd_room.error) {
 	case NP_ERROR_BAD_CODE: case NP_ERROR_GONE: return "No room with that code. Check it with your friend.";
 	case NP_ERROR_FULL: return "That room is full.";
-	case NP_ERROR_VERSION: case NP_ERROR_BUILD: return "Your friend has another version of Gauntlet DX.";
+	case NP_ERROR_VERSION: case NP_ERROR_BUILD: return "Not the same: the build, or widescreen on or off.";
 	case NP_ERROR_TITLE: return "That code belongs to another game.";
 	case NP_ERROR_BUSY: return "The server is busy. Try again in a minute.";
 	case 1000 + ONLINE_NET_NO_CABLE: return "No network cable.";

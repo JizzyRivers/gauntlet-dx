@@ -206,7 +206,7 @@ def write_xbe(p, console=False, debug=False):
     struct.pack_into("<I", d, 0x11C, n + 1); struct.pack_into("<I", d, 0x120, BASE + free); struct.pack_into("<I", d, 0x10C, up(NEW_VA + len(image), 0x20) - BASE)
     if console or debug:
         cert = u(0x118) - BASE; struct.pack_into("<I", d, cert + 8, CONSOLE_TITLE); d[cert + 0xC:cert + 0x5C] = "Gauntlet DX".encode("utf-16le").ljust(80, b"\0")
-        struct.pack_into("<I", d, cert + 0x9C, u(cert + 0x9C) | 0xC00001FF)     # may run from the hard disk
+        struct.pack_into("<I", d, cert + 0x9C, u(cert + 0x9C) | 0xC0FFFFFF)     # may run from the hard disk; the low three bytes as in Jay's 720p patch, so that Proteus can put it on top
     if debug:                                                                   # the start and the kernel table are hidden with another key on a debug console
         struct.pack_into("<I", d, 0x128, u(0x128) ^ 0xA8FC57AB ^ 0x94859D4B); struct.pack_into("<I", d, 0x158, u(0x158) ^ 0x5B6D40B6 ^ 0xEFB1F152)
     return bytes(d)

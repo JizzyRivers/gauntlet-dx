@@ -44,7 +44,10 @@ static void enter(void)
 	memset(&config, 0, sizeof(config));
 	online_net_config(&config);
 	config.title = 0x47444C58;                          /* "GDLX": the same for the disc and the hard disk, whose certificates differ */
+	/* the widescreen patch changes what is in sight, and with that how monsters move: all in a room have it, or nobody. (720p changes nothing of that, see wide()) */
 	config.build = gd_build;
+	if (*(unsigned short *)0xAA0C8 != 0x4574 || *(unsigned char *)0x94AE7 != 0x44)
+		config.build ^= 0x57494445;
 	config.players = GD_CONSOLES;
 	begun = gd_start.role == GD_HOST ? online_np_host(&gd_netplay, &config, work, gd_room.code) : online_np_join(&gd_netplay, &config, work, gd_start.code);
 	VirtualFree(work, 0, MEM_RELEASE);
@@ -127,6 +130,28 @@ static DWORD __stdcall thread(void *unused)
 	}
 }
 
+/* The widescreen patch multiplies how wide it looks by 4/3, with the number of an instruction of the game that has just that.
+   The 720p patch makes it 16/9: with both, more would be in sight than with widescreen alone, and the games drift apart.
+   So it gets a number of its own. The game's code can not be written without this */
+static float wider = 4.0f / 3.0f;
+static void wide(void)
+{
+	if (*(unsigned short *)0x94AE6 != 0x0DD8 || *(unsigned long *)0x94AE8 != 0x11F94)
+		return;
+	__asm {
+		pushfd
+		cli
+		mov eax, cr0
+		mov ecx, eax
+		and eax, 0FFFEFFFFh
+		mov cr0, eax
+		mov edx, 94AE8h
+		mov dword ptr [edx], offset wider
+		mov cr0, ecx
+		popfd
+	}
+}
+
 void gd_roomInit(void)
 {
 	HANDLE handle;
@@ -134,6 +159,7 @@ void gd_roomInit(void)
 	if (started)
 		return;
 	started = 1;
+	wide();
 	InitializeCriticalSection(&lock);
 	handle = gameCreateThread(NULL, WORKER_STACK, thread, NULL, 0, NULL);
 	if (handle) {

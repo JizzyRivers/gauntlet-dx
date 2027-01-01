@@ -71,6 +71,10 @@ void __cdecl gd_movie(const char *name)
 /* in place of the call that shows a frame, D3DDevice_Swap */
 DWORD __stdcall gd_swap(DWORD flags)
 {
+	DWORD result;
+
 	gd_picture();
-	return ((DWORD (__stdcall *)(DWORD))0xC26A0)(flags);
+	result = ((DWORD (__stdcall *)(DWORD))0xC26A0)(flags);
+	gd_pictureNext();
+	return result;
 }

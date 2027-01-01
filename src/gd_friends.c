@@ -916,7 +916,7 @@ static void drawName(void)
 
 void gd_friendsDraw(void)
 {
-	static const char *notLinked[] = { "Link this Xbox to your account, once for all games:", "1. Make an account at xboxhomebrew.store", "2. Start Proteus on this Xbox, press the white button,",
+	static const char *notLinked[] = { "Link this Xbox to your account, once for all games:", "1. Make an account at xboxhomebrew.store", "2. Start Nomad on this Xbox, press the white button,",
 		"    then A: it shows six letters", "3. Type them in on the website, under Account" };
 	const char *help = "B  Back";
 	const row *r;

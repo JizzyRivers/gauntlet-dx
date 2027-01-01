@@ -24,7 +24,7 @@ static struct {
 	int pressed, reads, held, since, quiet, other;
 	int back, list, heldBack, tap;          /* BACK in a game online: since when it is down; the list is shown; what the game gets */
 } screen = { 0 };
-static gd_sheet panel = { 0 }, slip = { 0 }, word = { 0 }, list = { 0 };
+static gd_sheet panel = { 0 }, slip = { 0 }, word = { 0 }, list = { 0 }, side = { 0 };
 
 int gd_title(void) { return !gd.on && (gameMode == 0x8009 || gameMode == 0x8000); }
 
@@ -267,7 +267,7 @@ static void ourEntries(void)
 /* in place of the game's: draws a menu */
 void __cdecl gd_menuShow(gd_optmenu *m)
 {
-	if (m == titleMenu && screen.open)
+	if (m == titleMenu && screen.open && screen.open != UPDATE)
 		__asm {
 			mov esi, m
 			mov eax, 0x5F420
@@ -311,7 +311,7 @@ static void pageShow(void)
 {
 	unsigned int h;
 
-	if (!screen.open) {
+	if (!screen.open || screen.open == UPDATE) {
 		gd_rest(&panel);
 		return;
 	}
@@ -320,7 +320,7 @@ static void pageShow(void)
 	h = mix(2166136261u, &screen.open, 16);
 	h = mix(h, screen.code, sizeof(screen.code));
 	h = mix(h, gd_updateNew, 8);
-	h ^= (gd_friendsShows() * 31 ^ gd_updateShows()) << 1;
+	h ^= gd_friendsShows() * 31 << 1;
 	if (panel.drawn != h) {
 		panel.drawn = h;
 		gd_paint(&panel, X, Y);
@@ -328,12 +328,44 @@ static void pageShow(void)
 		case MENU: drawMenu(); break;
 		case CODE: drawCode(); break;
 		case LEAVE: drawLeave(); break;
-		case UPDATE: gd_updateDraw(); break;
 		default: gd_friendsDraw();
 		}
 		gd_painted();
 	}
 	gd_show(&panel, X, Y, W, H, 0);
+}
+
+/* the newer build, from the right. It is drawn once, the chip moves it */
+static int trail = 0;                       /* so many frames may still have some of it at their edges */
+
+static void bladeShow(void)
+{
+	int out = gd_bladeOut();
+
+	side.line = 352;
+	if (out >= GD_BLADE_W)
+		gd_rest(&side);
+	else if (gd_ready(&side, 480)) {
+		if (side.drawn != gd_updateShows() + 1) {
+			side.drawn = gd_updateShows() + 1;
+			gd_paint(&side, GD_BLADE_X, 0);
+			gd_box(GD_BLADE_X, -24, GD_BLADE_W, 24, 0xFF000000);
+			gd_updateDraw();
+			gd_painted();
+		}
+		gd_showBlade(&side, out);
+		trail = 3;
+	} else if (screen.open == UPDATE)                       /* no memory: nobody is to answer what cannot be seen */
+		gd_open(CLOSED);
+}
+
+/* a frame was shown, the next one is not begun */
+void gd_pictureNext(void)
+{
+	if (trail > 0 && side.memory && side.drawn) {
+		trail--;
+		gd_blankBlade(&side);
+	}
 }
 
 /* what comes in, for some seconds */
@@ -477,6 +509,7 @@ void gd_picture(void)
 	if (gd.on || screen.open)
 		titleTime = 0x708;                                  /* no film of the game's while somebody types, or waits for the others */
 	pageShow();
+	bladeShow();
 	noteShow();
 	if (gd.on)
 		listShow();

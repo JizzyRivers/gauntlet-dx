@@ -4,7 +4,8 @@
 #include "gd_draw.h"
 #include "online_store.h"
 
-#define LINE 512                            /* points of a line in our memory */
+#define LINE 512                            /* points of a line in our memory, where a sheet does not say otherwise */
+#define LINE_OF(s) ((s)->line ? (s)->line : LINE)
 #define gameDevice (*(DWORD ***)0xD0170)    /* its first two: the end of the commands written, and how far they may go */
 #define gameQueueSize (*(DWORD *)0xD07D4)
 #define gameMakeSpace ((DWORD *(__stdcall *)(DWORD, DWORD))0xC6250)
@@ -18,6 +19,7 @@ void __stdcall MmFreeContiguousMemory(void *);
 #define PAPER 150                           /* lower ones are of stone */
 
 static unsigned int *picture = NULL;
+static int line = LINE;
 static gd_sheet *sheet = NULL;
 
 /* ---- the game's own pictures, as they lie in its memory: only looked at, so the games of all consoles stay the same ---- */
@@ -183,7 +185,7 @@ static void put(const gd_look *l, int sw, int sh, int x, int y, int w, int h)
 				b += (c & 255) * (c >> 24);
 			}
 			if (a)
-				lay(&picture[(y + j) * LINE + x + i], r / a << 16 | g / a << 8 | b / a, a / 4);
+				lay(&picture[(y + j) * line + x + i], r / a << 16 | g / a << 8 | b / a, a / 4);
 		}
 }
 
@@ -199,9 +201,9 @@ static void slab(int x, int y, int w, int h)
 		for (i = 0; i < w; i++) {
 			sx = part(i, w, frame.w, corner);
 			sy = part(j, h, frame.h, corner);
-			picture[(y + j) * LINE + x + i] = 0xFF000000 | stone.colours[point(&stone, (x + i) & 127, 4 + (j & 31))];
+			picture[(y + j) * line + x + i] = 0xFF000000 | stone.colours[point(&stone, (x + i) & 127, 4 + (j & 31))];
 			c = frame.colours[point(&frame, sx, sy)];
-			lay(&picture[(y + j) * LINE + x + i], c, c >> 24);
+			lay(&picture[(y + j) * line + x + i], c, c >> 24);
 		}
 }
 
@@ -216,7 +218,7 @@ static void parchment(int x, int y, int w, int h)
 	w += 2 * SIDE;
 	h += 2 * ROLL;
 	for (j = 0; j < h; j++) {
-		to = picture + (y + j) * LINE + x;
+		to = picture + (y + j) * line + x;
 		v = j * (255 << 8) / h;
 		fv = v >> 4 & 15;
 		v >>= 8;
@@ -307,7 +309,7 @@ int gd_ready(gd_sheet *s, int lines)
 {
 	s->hidden = 0;
 	if (!s->memory) {
-		s->memory = (unsigned char *)MmAllocateContiguousMemory(LINE * 4 * (lines + 2 * ROLL));
+		s->memory = (unsigned char *)MmAllocateContiguousMemory(LINE_OF(s) * 4 * (lines + 2 * ROLL));
 		s->drawn = 0;
 	}
 	return s->memory != NULL;
@@ -316,8 +318,9 @@ int gd_ready(gd_sheet *s, int lines)
 void gd_paint(gd_sheet *s, int x, int y)
 {
 	sheet = s;
+	line = LINE_OF(s);
 	s->pieces = 0;
-	picture = (unsigned int *)s->memory - ((y - ROLL) * LINE + x - SIDE);
+	picture = (unsigned int *)s->memory - ((y - ROLL) * line + x - SIDE);
 	lookAll();
 }
 
@@ -327,27 +330,12 @@ void gd_painted(void)                       /* the chip reads the memory, not th
 	__asm wbinvd
 }
 
-void gd_show(const gd_sheet *from, int x, int y, int w, int h, int front)
+/* n pieces of it, each as far from x, y as it is from the sheet's own corner */
+static void pieces(const gd_sheet *from, const gd_piece *k, int n, int x, int y, D3DSurface *to)
 {
 	DWORD **device = gameDevice, *p;
-	D3DSurface *to;
-	gd_piece whole;
-	const gd_piece *k = from->piece;
-	int i, n = from->pieces;
+	int i;
 
-	if (!device || !(to = gameBuffers[front != 0]))
-		return;
-	if (!n) {
-		whole.x = SIDE;
-		whole.y = ROLL;
-		whole.w = w;
-		whole.h = h;
-		k = &whole;
-		n = 1;
-	}
-	/* our places are for 640 x 480: with the 720p patch it goes in the middle */
-	x += (int)((to->Size & 0xFFF) + 1 - 640) / 2 - SIDE;
-	y += (int)((to->Size >> 12 & 0xFFF) + 1 - 480) / 2 - ROLL;
 	if (x + SIDE < 0 || y + ROLL < 0)
 		return;
 	for (i = 0; i < n; i++, k++) {
@@ -360,7 +348,7 @@ void gd_show(const gd_sheet *from, int x, int y, int w, int h, int front)
 			p[2] = to->Data;
 			p[3] = 0x00086300;                          /* 32 bits a point, bytes a line of both */
 			p[4] = 10;
-			p[5] = ((to->Size >> 24) + 1) * 64 << 16 | LINE * 4;
+			p[5] = ((to->Size >> 24) + 1) * 64 << 16 | LINE_OF(from) * 4;
 			p += 6;
 		}
 		p[0] = 0x000C4300;                              /* corners and size: go */
@@ -371,6 +359,69 @@ void gd_show(const gd_sheet *from, int x, int y, int w, int h, int front)
 	}
 }
 
+static D3DSurface *into(int front) { return gameDevice ? gameBuffers[front != 0] : NULL; }
+
+void gd_show(const gd_sheet *from, int x, int y, int w, int h, int front)
+{
+	D3DSurface *to = into(front);
+	gd_piece whole;
+
+	if (!to)
+		return;
+	whole.x = SIDE;
+	whole.y = ROLL;
+	whole.w = w;
+	whole.h = h;
+	/* our places are for 640 x 480: with the 720p patch it goes in the middle */
+	x += (int)((to->Size & 0xFFF) + 1 - 640) / 2 - SIDE;
+	y += (int)((to->Size >> 12 & 0xFFF) + 1 - 480) / 2 - ROLL;
+	pieces(from, from->pieces ? from->piece : &whole, from->pieces ? from->pieces : 1, x, y, to);
+}
+
+void gd_showBlade(const gd_sheet *from, int out)
+{
+	static gd_piece piece[GD_PIECES];
+	D3DSurface *to = into(0);
+	int y, n = 0, k, edge;
+
+	if (!to)
+		return;
+	for (y = 0; y < 480 && n < GD_PIECES; y += k) {             /* one for every few lines whose edge is at the same place */
+		edge = gd_bladeBend(y);
+		for (k = 1; y + k < 480 && gd_bladeBend(y + k) == edge; k++)
+			;
+		if (out + edge >= GD_BLADE_W)
+			continue;
+		piece[n].x = SIDE + edge;
+		piece[n].y = ROLL + y;
+		piece[n].w = GD_BLADE_W - out - edge;
+		piece[n++].h = k;
+	}
+	pieces(from, piece, n, (int)(to->Size & 0xFFF) + 1 - GD_BLADE_W + out - SIDE, (int)((to->Size >> 12 & 0xFFF) + 1 - 480) / 2 - ROLL, to);
+}
+
+/* Round its picture the game paints nothing, so the blade would leave a trail there: the place is made black again before the next frame is drawn.
+With the lines above the blade on its sheet, which are black */
+void gd_blankBlade(const gd_sheet *from)
+{
+	gd_piece black;
+	D3DSurface *to = into(0);
+	int y, left, top;
+
+	if (!to)
+		return;
+	left = (int)(to->Size & 0xFFF) + 1 - GD_BLADE_W;
+	top = (int)((to->Size >> 12 & 0xFFF) + 1 - 480) / 2;
+	black.x = SIDE;
+	black.y = 0;
+	black.w = GD_BLADE_W;
+	black.h = ROLL;
+	for (y = 0; y < 480; y += ROLL)
+		pieces(from, &black, 1, left - SIDE, top + y, to);
+}
+
+void gd_edge(int x) { edge = x; }
+
 void gd_box(int x, int y, int w, int h, unsigned int colour)
 {
 	unsigned int *p;
@@ -379,7 +430,7 @@ void gd_box(int x, int y, int w, int h, unsigned int colour)
 	colour = wash(colour);
 	a = colour >> 24;
 	for (; h > 0; h--, y++)
-		for (p = picture + y * LINE + x, i = 0; i < w; i++)
+		for (p = picture + y * line + x, i = 0; i < w; i++)
 			if (a == 255)
 				p[i] = colour;
 			else
@@ -456,7 +507,7 @@ static void ours(const gd_letter *l, int x, int y, unsigned int colour)
 	for (j = 0; j < l->h; j++)
 		for (i = 0; i < l->w; i++, b++)
 			if (*b)
-				lay(&picture[(y + l->y + j) * LINE + x + l->x + i], colour, *b);
+				lay(&picture[(y + l->y + j) * line + x + l->x + i], colour, *b);
 }
 
 /* x in 256ths */
@@ -474,7 +525,7 @@ static void theirs(int f, const gd_mark *m, int x, int y, int scale, unsigned in
 			}
 			if (a) {
 				a = a * 17 * 5 / 36;                        /* a little stronger: small letters are thin */
-				lay(&picture[(y + j) * LINE + x + i], colour, a > 255 ? 255 : a);
+				lay(&picture[(y + j) * line + x + i], colour, a > 255 ? 255 : a);
 			}
 		}
 }
@@ -513,7 +564,7 @@ void gd_draw(int large, int x, int y, const char *s, unsigned int colour)
 	draw(large, scale, x, y, s, colour);
 }
 
-void gd_face(const unsigned char *data, int x, int y, int size) { online_social_face_draw(data, picture + y * LINE + x, LINE, size); }
+void gd_face(const unsigned char *data, int x, int y, int size) { online_social_face_draw(data, picture + y * line + x, line, size); }
 
 /* on parchment the same colour as dark ink */
 unsigned int gd_nameInk(unsigned int c)

@@ -6,6 +6,7 @@ usage: python build.py [--test] [--noise] [--iso]
   --noise for tests: sines and the like are wrong in their last bits, as if another processor had calculated them. Made as out/noise.xbe
           (and dx-noise.iso); has to stay in step with the normal one
   out/console.xbe is the same with its own title number, for a hard disk; out/debug.xbe the same for a debug console
+  --as=1  it takes itself for build 1, to try the way to a newer one
   --iso   also a test disc, dx.iso in the folder "discs" of config.json (a copy; your disc image is only read)
 
 The game's code and data stay where they are. Ours goes into a new section behind them; some calls of the game go through ours."""
@@ -227,6 +228,7 @@ if __name__ == "__main__":
             sys.argv.remove(a); ip = [str(int(x)) for x in a[6:].split(".")]
             if len(ip) != 4 or "--test" not in sys.argv: sys.exit(__doc__)
             FLAGS += ["/DGD_TEST_SERVER=" + ",".join(ip), "/DGD_TEST_PORT=7475"]
+        for a in [a for a in sys.argv if a.startswith("--as=")]: sys.argv.remove(a); FLAGS += [f'/DGD_VERSION="{int(a[5:])}"']
         if set(sys.argv[1:]) - {"--test", "--iso", "--noise", "--record"}: sys.exit(__doc__)
         noise = "--noise" in sys.argv; p = Program("--test" in sys.argv, noise, "--record" in sys.argv); xbe = write_xbe(p); out = os.path.join(HERE, "out")
         if not noise: json.dump(p.symbols, open(os.path.join(out, "symbols.json"), "w"), indent=1)

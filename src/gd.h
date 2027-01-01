@@ -119,7 +119,9 @@ extern gd_scoreState gd_score;
 void gd_scoreStep(void);
 char *gd_place(char *text, int size);       /* where the heroes are, in words */
 /* gd_update.c */
-#define GD_VERSION "5"                      /* version in recomp.ini, and the tag of the release: build-5 */
+#ifndef GD_VERSION
+#define GD_VERSION "6"                      /* version in recomp.ini, and the tag of the release: build-6 */
+#endif
 extern char gd_updateNew[];                 /* the version that is out, "" when this is the newest one or nobody knows */
 void gd_updateNet(void);
 void gd_updateStep(void);
@@ -127,6 +129,11 @@ void gd_updateOpen(void);
 void gd_updateInput(int b);
 void gd_updateDraw(void);
 unsigned int gd_updateShows(void);
+#define GD_BLADE_X 314                      /* where its edge is furthest to the left */
+#define GD_BLADE_W (640 - GD_BLADE_X)
+#define GD_BLADE_BEND 26
+int gd_bladeOut(void);
+int gd_bladeBend(int y);
 
 /* gd_saves.c */
 #define GD_FILES 8
@@ -145,6 +152,7 @@ void gd_gamePads(gd_pad pads[GD_PLAYERS], int mask);        /* online: what the 
 void gd_lobby(void);                        /* before the first step: until the game begins, or the console starts anew */
 void gd_titlePad(gd_pad *p);                /* what a controller of this console does while the game runs alone: ours or the game's? */
 void gd_picture(void);                      /* just before a frame is shown */
+void gd_pictureNext(void);                  /* and the first thing after it */
 char *gd_number(char *s, int n);            /* n >= 0, in letters; s */
 void gd_stall(int ms);                      /* waiting for others, for so long */
 

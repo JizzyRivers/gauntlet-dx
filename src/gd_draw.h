@@ -24,6 +24,7 @@ typedef struct gd_sheet {
 	unsigned char *memory;
 	unsigned int drawn;                     /* what it shows, in short; 0: nothing yet */
 	int hidden;                             /* frames without it */
+	int line;                               /* points of a line in its memory; 0: as most have */
 	int pieces;                             /* on parchment: what is not cut off at its edges */
 	gd_piece piece[GD_PIECES];
 } gd_sheet;
@@ -33,6 +34,9 @@ int gd_ready(gd_sheet *s, int lines);       /* it is; 0: no memory */
 void gd_paint(gd_sheet *s, int x, int y);   /* what follows is drawn on it; x, y: its place in the picture */
 void gd_painted(void);
 void gd_show(const gd_sheet *s, int x, int y, int w, int h, int front);      /* front: into the picture that is seen now */
+void gd_showBlade(const gd_sheet *s, int out);                               /* it lies at the right edge, and so far beyond it */
+void gd_blankBlade(const gd_sheet *s);      /* where it was */
+void gd_edge(int x);                        /* no letters further to the right (a page says so itself) */
 void gd_box(int x, int y, int w, int h, unsigned int colour);
 void gd_panel(int x, int y, int w, int h);
 enum { SMALL, LARGE, PLAIN };               /* PLAIN: as large, no two letters look alike. For codes */

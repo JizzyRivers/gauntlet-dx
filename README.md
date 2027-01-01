@@ -20,7 +20,7 @@ gauntlet dark legacy, the og xbox one, w **online play**. up to 4 heroes on up t
 
 u need a modded xbox thats plugged into ur router, 64 MB is enough, n ur own us copy of the game. everybody in the room needs the same build
 
-friends need an account: link ur xbox in [proteus](https://github.com/JizzyRivers/proteus) once (white button). u dont need one to play
+friends need an account: link ur xbox in [nomad](https://github.com/JizzyRivers/proteus) once (white button). u dont need one to play
 
 ## what works, what aint proven
 
@@ -31,6 +31,7 @@ most of this ran in xemu, on one pc. **one real xbox has played it so far**, a d
 - build 3 put online play n friends in the title menu. on the real xbox xemu got in from the friends list n by invite, over the real server: hero select n the tower, full speed, 12,000 steps the same. levels on build 3 only ran in xemu, 4 of em
 - build 4 says wats wrong when the server or the internet is gone, n ur friends see it right away when u leave. xemu only so far
 - build 5 goes together w [jays](https://github.com/JayYardley/Xbox-Magic-Patches-by-Jay) 720p patch, widescreen too or both. xemu only so far. a 720p xbox n a normal one can play together. widescreen aint like that, it changes which monsters wake up: everybody in the room has it on or nobody does, the game wont let u in otherwise
+- build 6 has ur friends avatars, frames n name colors, n a blade that slides in when theres a newer build. the friends part ran on two real xboxes, the blade n a level online only in xemu
 - two real xboxes together: nobody tried yet. joinin from a real one, a normal retail xbox neither
 - the first time into the tower takes a while on a real xbox, like 20 seconds. everybody waits for the slowest one
 - all 59 levels, bosses n secret ones too, 2 consoles in one sittin: 78,845 steps, a fight in every level, both games the same the whole way. one of em did its math a lil wrong on purpose, like a real xbox next to an emulator

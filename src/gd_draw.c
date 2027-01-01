@@ -2,6 +2,7 @@
 #include "gd.h"
 #include "gd_letters.h"
 #include "gd_draw.h"
+#include "online_store.h"
 
 #define LINE 512                            /* points of a line in our memory */
 #define gameDevice (*(DWORD ***)0xD0170)    /* its first two: the end of the commands written, and how far they may go */
@@ -510,6 +511,14 @@ void gd_draw(int large, int x, int y, const char *s, unsigned int colour)
 	int scale = fit(large, edge - x, s, &y);
 
 	draw(large, scale, x, y, s, colour);
+}
+
+void gd_face(const unsigned char *data, int x, int y, int size) { online_social_face_draw(data, picture + y * LINE + x, LINE, size); }
+
+/* on parchment the same colour as dark ink */
+unsigned int gd_nameInk(unsigned int c)
+{
+	return sheet && sheet->pieces ? 0xFF000000 | (c >> 16 & 255) * 3 / 10 << 16 | (c >> 8 & 255) * 3 / 10 << 8 | (c & 255) * 3 / 10 : c;
 }
 
 void gd_middle(int large, int x, int w, int y, const char *s, unsigned int colour)

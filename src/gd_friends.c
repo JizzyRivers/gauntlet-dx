@@ -19,13 +19,15 @@ of what the consoles calculate alike */
 #define LINES 7                             /* of a message on its page */
 #define NOTES 5
 #define NOTE_MS 5000
+#define FACES (ROWS + 5)                    /* pictures that are kept */
+#define INK 0xFFFFFFFE                      /* white, on parchment too */
 
 typedef struct string { unsigned short length, room; char *text; } string;
 LONG __stdcall IoCreateSymbolicLink(string *, string *);
 LONG __stdcall IoDeleteSymbolicLink(string *);
 
 enum { ROW_INVITE, ROW_NOTE, ROW_PLAN, ROW_ASK, ROW_FRIEND, ROW_MET, ROW_ADD };
-typedef struct row { int kind, online, open; char name[SOCIAL_NAME], id[9], text[80]; } row;
+typedef struct row { int kind, online, open, face; unsigned int color; char name[SOCIAL_NAME], id[9], text[80]; } row;
 
 gd_socialState gd_social = { 0 };
 static char key[161] = "";                  /* link.txt's text, between reading it and using it */
@@ -33,10 +35,13 @@ static char version[12] = "";
 static row rows[MOST];
 static int count = 0, at = 0, moved = 0, top = 0, state = 0, down = 0, more = 0, sure = 0;
 static char user[64] = "";
+static social_face faces[FACES] = { 0 };
+static struct { int face; unsigned int color; char title[32]; } own = { 0 };    /* what this player wears */
 static char met[MET][SOCIAL_NAME] = { "" };
 static struct { char head[48], text[96]; } notes[NOTES];
 static int noteCount = 0;
 static int noteSince = 0;
+static int noteFace = 0;                    /* of the one that is shown: 1 it is somebody's who has a picture, 2 and it is here */
 static char wish[SOCIAL_NAME] = "";          /* asked this friend to let us in */
 static const char signs[SIGNS + 1] = "1234567890abcdefghijklmnopqrstuvwxyz-_";
 static char typed[SOCIAL_NAME] = "";
@@ -185,8 +190,10 @@ void gd_socialNet(void)
 #else
 			online_store_start(GAME, version, NULL, NULL, 0, key);
 #endif
-			if (online_store_running())
+			if (online_store_running()) {
 				online_social_messages(&online_store);
+				online_social_faces(&online_store, faces, FACES);
+			}
 			memset(key, 0, sizeof(key));
 			gd_social.state = online_store.state;
 			gd_social.tried = now;
@@ -423,6 +430,38 @@ static void add(int kind, const char *name, const char *id, const char *text, in
 	r->open = open;
 }
 
+/* with the lock held. The picture of this name: 0 there is none, 1 it is on its way, 2 it can be drawn */
+static int wears(const char *name, unsigned int *color)
+{
+	const social_look *look = online_social_look_of(&online_store, name);
+
+	*color = look ? look->color : 0;
+	return !look || !look->pictured ? 0 : online_social_face_of(&online_store, look, GetTickCount()) ? 2 : 1;
+}
+
+/* somebody's picture, or the first letter of the name */
+static void drawFace(const char *name, int x, int y, int size)
+{
+	static const unsigned int colours[8] = { 0xFF7A2E2E, 0xFF7A562A, 0xFF5E6E24, 0xFF2C6E3A, 0xFF246C6C, 0xFF2C4C86, 0xFF56388A, 0xFF7C2E68 };
+	const unsigned char *data;
+	const char *p;
+	char s[2] = { 0, 0 };
+	unsigned int h = 0;
+
+	gd_lock();
+	data = online_social_face_of(&online_store, online_social_look_of(&online_store, name), GetTickCount());
+	if (data)
+		gd_face(data, x, y, size);
+	gd_unlock();
+	if (data)
+		return;
+	for (p = name; *p; p++)
+		h = h * 31 + (unsigned char)*p;
+	gd_box(x, y, size, size, colours[(h ^ h >> 5) & 7]);
+	s[0] = name[0] >= 'a' && name[0] <= 'z' ? (char)(name[0] - 32) : name[0];
+	gd_middle(size > 30, x, size, y + (size > 30 ? (size - 26) / 2 : (size - 17) / 2), s, INK);
+}
+
 static void list(void)
 {
 	row old = rows[at];
@@ -432,7 +471,7 @@ static void list(void)
 	count = 0;
 	for (i = online_store.invites - 1; i >= 0; i--)
 		add(ROW_INVITE, online_store.calls[i].from, online_store.calls[i].id, "invites you to play", 1, 1);
-	for (i = online_store.notes - 1; i >= 0; i--) {
+	for (i = 0; i < online_store.notes; i++) {
 		char id[9] = "";
 
 		putNumber(id, sizeof(id), online_store.note[i].id);
@@ -463,8 +502,13 @@ static void list(void)
 		text[0] = 0;
 		if (f->online == SOCIAL_ELSEWHERE)
 			put(text, sizeof(text), f->game);
-		else
-			put(text, sizeof(text), !f->online ? "Not playing" : f->text[0] ? f->text : "Here");
+		else if (f->online)
+			put(text, sizeof(text), f->text[0] ? f->text : "Here");
+		else {
+			const social_look *look = online_social_look_of(&online_store, f->name);
+
+			put(text, sizeof(text), look && look->title[0] ? look->title : "Not playing");
+		}
 		add(ROW_FRIEND, f->name, "", text, f->online, f->open);
 	}
 	for (i = 0; i < MET; i++) {
@@ -487,6 +531,29 @@ static void list(void)
 	if (top < at - ROWS + 1) top = at - ROWS + 1;
 	more = online_store.more;
 	strcpy(user, online_store.user);
+	for (i = top; i < count && i < top + ROWS; i++)
+		if (rows[i].kind != ROW_PLAN && rows[i].kind != ROW_ADD)
+			rows[i].face = wears(rows[i].name, &rows[i].color);
+	own.face = wears(user, &own.color);
+	{                                                           /* they come one after the other: the page is drawn again once, when all are here */
+		static int since = 0;
+		int now = GetTickCount(), coming = own.face == 1;
+
+		for (i = top; i < count && i < top + ROWS; i++)
+			coming |= rows[i].face == 1;
+		if (!coming)
+			since = 0;
+		else if (!since)
+			since = now | 1;
+		if (coming && now - since < 1500)
+			for (own.face = 0, i = top; i < count && i < top + ROWS; i++)
+				rows[i].face = 0;
+	}
+	{
+		const social_look *look = online_social_look_of(&online_store, user);
+
+		strcpy(own.title, look ? look->title : "");
+	}
 }
 
 void gd_friendsOpen(void)
@@ -619,6 +686,7 @@ static void drawRead(void)
 
 	gd_panel(110, 88, 420, 304);
 	gd_head(110, 420, 98, reading.from, WHITE);
+	drawFace(reading.from, 124, 98, 48);
 	if (reading.seconds) {
 		putNumber(number, sizeof(number), reading.seconds);
 		strcpy(text, "A voice message, ");
@@ -640,6 +708,7 @@ static void drawWrite(void)
 
 	gd_panel(110, 88, 420, 304);
 	gd_head(110, 420, 98, who, WHITE);
+	drawFace(who, 124, 98, 48);
 	gd_middle(0, 110, 420, 130, "Send a message", PALE);
 	for (i = 0; i <= READY; i++) {
 		y = 152 + i * 29;
@@ -741,13 +810,13 @@ void gd_friendsInput(int b)
 	if (b & YES) {
 		switch (r->kind) {
 		case ROW_NOTE:
-			for (i = 0; i < online_store.notes; i++)
-				if (online_store.note[i].id == atoi(r->id)) {
+			for (i = 0, reading.id = 0; i < online_store.notes; i++)    /* the oldest of theirs first: what is before a read one counts as read */
+				if (!strcmp(online_store.note[i].from, r->name) && (!reading.id || online_store.note[i].id < reading.id))
 					reading = online_store.note[i];
-					online_social_read(&online_store, &reading);
-					gd_open(READ);
-					break;
-				}
+			if (reading.id) {
+				online_social_read(&online_store, &reading);
+				gd_open(READ);
+			}
 			break;
 		case ROW_INVITE:
 			for (i = 0; i < online_store.invites; i++)
@@ -813,8 +882,10 @@ unsigned int gd_friendsShows(void)
 	h = mixText(mixText(h, typed), user);
 	MIX(gd_opened()); MIX(letter); MIX(choice); MIX(reading.id);
 	h = mixText(mixText(h, message), who);
+	MIX(own.face); MIX(own.color);
+	h = mixText(h, own.title);
 	for (i = top; i < count && i < top + ROWS; i++) {
-		MIX(rows[i].kind); MIX(rows[i].online); MIX(rows[i].open);
+		MIX(rows[i].kind); MIX(rows[i].online); MIX(rows[i].open); MIX(rows[i].face); MIX(rows[i].color);
 		h = mixText(mixText(h, rows[i].name), rows[i].text);
 	}
 	return h;
@@ -872,21 +943,35 @@ void gd_friendsDraw(void)
 	} else if (state != SOCIAL_ON)
 		gd_middle(1, 110, 420, 214, "Connecting...", WHITE);
 	else {
+		drawFace(user, 124, 98, 48);
 		head[0] = 0;
-		put(head, sizeof(head), "You are ");
-		put(head, sizeof(head), user);
-		gd_middle(0, 110, 420, 128, head, PALE);
+		if (own.title[0]) {
+			put(head, sizeof(head), ", ");
+			put(head, sizeof(head), own.title);
+		}
+		y = 110 + (420 - gd_width(0, "You are ") - gd_width(0, user) - gd_width(0, head)) / 2;
+		gd_draw(0, y, 128, "You are ", PALE);
+		y += gd_width(0, "You are ");
+		gd_draw(0, y, 128, user, own.color ? gd_nameInk(own.color) : PALE);
+		gd_draw(0, y + gd_width(0, user), 128, head, PALE);
 		for (i = top; i < count && i < top + ROWS; i++) {
 			r = &rows[i];
 			y = 152 + (i - top) * 29;
 			on = i == at;
 			under = on ? BAR_ON : BAR;
 			gd_box(124, y, 392, 27, under);
-			if (r->kind == ROW_FRIEND)
-				gd_box(131, y + 9, 9, 9, r->online ? on ? 0xFF10A040 : GREEN : on ? 0xFFB0A080 : 0xFF705038);
-			gd_draw(0, 148, y + 5, r->name, on ? FIELD : r->kind <= ROW_ASK ? YELLOW : WHITE);
+			if (r->kind == ROW_ADD || r->kind == ROW_PLAN) {
+				gd_box(125, y + 1, 25, 25, 0xFF5A2810);
+				gd_middle(0, 125, 25, y + 5, r->kind == ROW_ADD ? "+" : "!", INK);
+			} else
+				drawFace(r->name, 125, y + 1, 25);
+			if (r->kind == ROW_FRIEND) {
+				gd_box(142, y + 18, 9, 9, 0xFF2C1009);
+				gd_box(143, y + 19, 7, 7, r->online ? 0xFF50D860 : 0xFF906848);
+			}
+			gd_draw(0, 158, y + 5, r->name, on ? FIELD : r->kind <= ROW_ASK ? YELLOW : r->color ? gd_nameInk(r->color) : WHITE);
 			strcpy(head, r->text);
-			for (y = strlen(head); y > 1 && gd_width(0, head) > 356 - gd_width(0, r->name) - 14; )
+			for (y = strlen(head); y > 1 && gd_width(0, head) > 346 - gd_width(0, r->name) - 14; )
 				head[--y] = 0;
 			y = 152 + (i - top) * 29;
 			gd_draw(0, 508 - gd_width(0, head), y + 5, head, on ? BAR_ON_PALE : r->open ? GREEN : PALE);
@@ -917,19 +1002,21 @@ void gd_friendsDraw(void)
 
 /* ---- a word over everything, for some seconds ---- */
 
-int gd_noteShows(void) { return noteCount ? noteSince | 1 : 0; }
+int gd_noteShows(void) { return noteCount ? (noteSince | 1) ^ noteFace << 29 : 0; }
 
 void gd_noteDraw(int x, int y)
 {
 	char text[96];
-	int n;
+	int n, left = noteFace ? 54 : 14;
 
 	gd_panel(x, y, GD_NOTE_W, GD_NOTE_H);
-	gd_draw(0, x + 14, y + 5, notes[0].head, YELLOW);
+	if (noteFace)
+		drawFace(notes[0].head, x + 8, y + 6, GD_NOTE_H - 12);
+	gd_draw(0, x + left, y + 5, notes[0].head, YELLOW);
 	strcpy(text, notes[0].text);
-	for (n = strlen(text); n > 1 && gd_width(0, text) > GD_NOTE_W - 28; )
+	for (n = strlen(text); n > 1 && gd_width(0, text) > GD_NOTE_W - 14 - left; )
 		text[--n] = 0;
-	gd_draw(0, x + 14, y + 25, text, WHITE);
+	gd_draw(0, x + left, y + 25, text, WHITE);
 }
 
 /* once a frame, on the game's thread */
@@ -964,7 +1051,15 @@ void gd_socialStep(void)
 			online_social_soon(&online_store, now + 4000);
 		} else if (wish[0] || gd_canInvite())
 			online_social_soon(&online_store, now + 5000);
-	}
+		noteFace = 0;
+		if (noteCount) {
+			const social_look *look = online_social_look_of(&online_store, notes[0].head);
+
+			if (look && look->pictured)
+				noteFace = online_social_face_of(&online_store, look, now) ? 2 : 1;
+		}
+	} else
+		noteFace = 0;
 	gd_unlock();
 	if (joinCode[0])
 		gd_again(GD_JOIN, joinCode);

@@ -38,6 +38,8 @@ void gd_panel(int x, int y, int w, int h);
 enum { SMALL, LARGE, PLAIN };               /* PLAIN: as large, no two letters look alike. For codes */
 int gd_width(int large, const char *s);
 void gd_draw(int large, int x, int y, const char *s, unsigned int colour);
+void gd_face(const unsigned char *data, int x, int y, int size);       /* a picture of the store's, up to 64 wide */
+unsigned int gd_nameInk(unsigned int colour);                          /* somebody's own colour, so that it can be read on what the page is made of */
 void gd_middle(int large, int x, int w, int y, const char *s, unsigned int colour);       /* smaller where it would not fit */
 void gd_head(int x, int w, int y, const char *s, unsigned int colour);      /* the top line of a page */
 #endif

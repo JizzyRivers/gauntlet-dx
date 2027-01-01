@@ -432,7 +432,7 @@ static void list(void)
 	count = 0;
 	for (i = online_store.invites - 1; i >= 0; i--)
 		add(ROW_INVITE, online_store.calls[i].from, online_store.calls[i].id, "invites you to play", 1, 1);
-	for (i = online_store.notes - 1; i >= 0; i--) {
+	for (i = 0; i < online_store.notes; i++) {
 		char id[9] = "";
 
 		putNumber(id, sizeof(id), online_store.note[i].id);
@@ -741,13 +741,13 @@ void gd_friendsInput(int b)
 	if (b & YES) {
 		switch (r->kind) {
 		case ROW_NOTE:
-			for (i = 0; i < online_store.notes; i++)
-				if (online_store.note[i].id == atoi(r->id)) {
+			for (i = 0, reading.id = 0; i < online_store.notes; i++)    /* the oldest of theirs first: what is before a read one counts as read */
+				if (!strcmp(online_store.note[i].from, r->name) && (!reading.id || online_store.note[i].id < reading.id))
 					reading = online_store.note[i];
-					online_social_read(&online_store, &reading);
-					gd_open(READ);
-					break;
-				}
+			if (reading.id) {
+				online_social_read(&online_store, &reading);
+				gd_open(READ);
+			}
 			break;
 		case ROW_INVITE:
 			for (i = 0; i < online_store.invites; i++)
